@@ -14,3 +14,7 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 3. Run **TPAM - Universal Knob v0.3** from the Action List.
 
 For setup, controls, startup behavior, and uninstall instructions, see the [Universal Knob v0.3 manual](TPAM%20-%20Universal%20Knob%20v0.3%20-%20Manual.pdf).
+
+## Release history
+
+See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the version history and release downloads.
