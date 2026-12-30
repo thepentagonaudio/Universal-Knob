@@ -440,6 +440,7 @@ end
 local function controller_frame(c)
   local ctx=c.ctx
   ImGui.PushStyleColor(ctx,ImGui.Col_WindowBg,background(c.brightness))
+  ImGui.SetNextWindowSizeConstraints(ctx,100,100,1000,1000)
   ImGui.SetNextWindowSize(ctx,c.win_w or 280,c.win_h or 280,ImGui.Cond_FirstUseEver)
   if c.win_x and c.win_y then ImGui.SetNextWindowPos(ctx,c.win_x,c.win_y,ImGui.Cond_FirstUseEver) end
   local flags=ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse
@@ -449,15 +450,14 @@ local function controller_frame(c)
     if ImGui.IsWindowHovered(ctx) and ImGui.IsMouseClicked(ctx,1) and not ImGui.IsAnyItemHovered(ctx) then c.settings_open=true end
     local x,y=ImGui.GetWindowPos(ctx);local w,h=ImGui.GetWindowSize(ctx)
     save_geometry(c,floor(x+.5),floor(y+.5),floor(w+.5),floor(h+.5))
+    ImGui.End(ctx)
   end
-  ImGui.End(ctx)
   c.open=open
   if c.settings_open and c.open then
     local sf=ImGui.WindowFlags_NoDocking|ImGui.WindowFlags_NoCollapse|
       ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse|ImGui.WindowFlags_AlwaysAutoResize
     local shown,settings_open=ImGui.Begin(ctx,'Settings - '..c.name..'###UniversalKnobSettings_'..c.id,true,sf)
-    if shown then settings(c) end
-    ImGui.End(ctx)
+    if shown then settings(c);ImGui.End(ctx) end
     if settings_open==false then c.settings_open=false end
   end
   ImGui.PopStyleColor(ctx)
@@ -474,3 +474,4 @@ local function loop()
   if any then reaper.defer(loop) end
 end
 reaper.defer(loop)
+
