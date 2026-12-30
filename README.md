@@ -1,2 +1,12 @@
-# Universal-Knob
-TPAM Universal Knob is a compact, theme-aware controller for REAPER. It began as a practical way to adjust listening level independently of the mix, inspired by the monitoring workflows in Cubase Control Room or Harrison Mixbus monitor section. It also works as a general-purpose parameter controller.
+# TPAM Universal Knob
+
+A compact, theme-aware controller for REAPER. Use it to adjust listening level independently of the mix or control plugin parameters, track volume and pan, and sends.
+
+## Requirements
+
+- REAPER
+- ReaImGui 0.10 or later
+
+## Installation and usage
+
+For installation, setup, and usage instructions, see the [Universal Knob v0.2 manual](TPAM%20-%20Universal%20Knob%20v0.2%20-%20Manual.pdf).
