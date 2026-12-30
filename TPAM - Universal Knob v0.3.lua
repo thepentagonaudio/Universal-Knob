@@ -1,4 +1,4 @@
---[[ TPAM Universal Knob v0.2 (optimized)
+--[[ TPAM Universal Knob v0.3 (optimized)
      Original concept and code: Fernando Matias / The Pentagon Audio Manufacturers
      Requires REAPER and ReaImGui 0.10+
      Maintains extstate section UniversalKnobV90 for existing saved knobs.
@@ -78,7 +78,7 @@ local function terminate(c)
   for i,id in ipairs(ids) do if id==c.id then table.remove(ids,i);break end end
   save_registry();c.open=false;c.settings_open=false
 end
-local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.2.lua'
+local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.3.lua'
 local STARTUP_FILE_NAME='__startup.lua'
 local START_HEADER='-- Start script: Universal Knob (TPAM)'
 local STARTUP_MARKER='pcall(dofile, [['
@@ -138,8 +138,28 @@ end
 local function full_reset()
   for _,id in ipairs(ids) do erase(id) end
   for _,k in ipairs({'ids','next_id','startup_installed'}) do reaper.DeleteExtState(CFG.section,k,true) end
-  set_startup_hook(false)
+  local ok,msg=set_startup_hook(false)
   for _,c in ipairs(knobs) do c.open=false;c.settings_open=false end
+  return ok,msg
+end
+local function uninstall()
+  local hook_ok,hook_err=full_reset()
+  local f,s=folder()
+  if not f then return false,hook_err or 'REAPER resource path unavailable.' end
+  local path=f..s..SCRIPT_FILE_NAME
+  local _,_,section_id=reaper.get_action_context()
+  section_id=tonumber(section_id) or 0
+  if section_id<0 then section_id=0 end
+  reaper.AddRemoveReaScript(false,section_id,path,true)
+  if section_id~=0 then reaper.AddRemoveReaScript(false,0,path,true) end
+  local removed,remove_err=os.remove(path)
+  if not removed then
+    local message='Cannot delete '..path..': '..tostring(remove_err)
+    if not hook_ok then message=message..'\n'..tostring(hook_err) end
+    return false,message
+  end
+  if not hook_ok then return false,tostring(hook_err) end
+  return true
 end
 local function get_track(c)
   if c.track_mode=='master' or c.track_mode=='monitor' then return reaper.GetMasterTrack(0) end
@@ -223,7 +243,9 @@ local function parse(t,s)
     return clamp((sign*n/100+1)/2,0,1)
   end
   if t.kind~='fx' then return clamp((n+60)/72,0,1) end
-  return clamp(s:find('%%') and n/100 or n,0,1)
+  if s:find('%%') then return clamp(n/100,0,1) end
+  if n<0 or n>1 or s:find('[a-z]') then return n,true end
+  return clamp(n,0,1)
 end
 local function combo(ctx,label,preview,items,selected)
   ImGui.SetNextItemWidth(ctx,-1);local result=selected
@@ -288,7 +310,16 @@ local function popup(c,t)
     c.text_buf=text
     local apply=ImGui.Button(ctx,'Apply')
     ImGui.SameLine(ctx);local cancel=ImGui.Button(ctx,'Cancel')
-    if enter or apply then local v=parse(t,c.text_buf);if v then set_value(t,v) end;ImGui.CloseCurrentPopup(ctx)
+    if enter or apply then
+      local v,raw=parse(t,c.text_buf)
+      if v~=nil then
+        if raw and t.kind=='fx' then
+          local _,min_value,max_value=reaper.TrackFX_GetParamEx(t.track,t.fx,t.param)
+          if min_value~=nil and max_value~=nil then v=clamp(v,min_value,max_value) end
+          reaper.TrackFX_SetParam(t.track,t.fx,t.param,v)
+        else set_value(t,v) end
+      end
+      ImGui.CloseCurrentPopup(ctx)
     elseif cancel then ImGui.CloseCurrentPopup(ctx) end
     ImGui.EndPopup(ctx)
   end
@@ -401,8 +432,15 @@ local function settings(c)
   if ImGui.Button(ctx,'FULL RESET SCRIPT') then
     if reaper.MB('Delete all knobs and all saved settings?','TPAM - Universal Knob',4)==6 then full_reset();return end
   end
+  if ImGui.Button(ctx,'UNINSTALL') then
+    if reaper.MB('Delete all knobs and saved settings, remove the startup hook and Action List entry, and delete the script from REAPER/Scripts?','TPAM - Universal Knob',4)==6 then
+      local ok,msg=uninstall()
+      if not ok then reaper.MB(msg,'TPAM - Universal Knob',0) end
+      return
+    end
+  end
   separator(ctx);ImGui.PushStyleColor(ctx,ImGui.Col_Text,c.accent)
-  ImGui.Text(ctx,'TPAM - Universal Knob v0.2')
+  ImGui.Text(ctx,'TPAM - Universal Knob v0.3')
   ImGui.Text(ctx,'Vibe coded by Fernando Matias')
   ImGui.Text(ctx,'The Pentagon Audio Manufacturers')
   ImGui.Text(ctx,'Always use AI for good :)')
@@ -474,4 +512,3 @@ local function loop()
   if any then reaper.defer(loop) end
 end
 reaper.defer(loop)
-
