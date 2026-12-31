@@ -1,4 +1,4 @@
-# TPAM Universal Knob v0.3.1
+# TPAM Universal Knob v0.4.3
 
 A compact, theme-aware controller for REAPER. Use it to adjust listening level independently of the mix or control FX parameters, track volume and pan, and sends.
 
@@ -9,18 +9,23 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 
 ## Controls
 
-- Drag vertically to adjust the value; hold **Ctrl** while dragging for fine adjustment.
+- Drag vertically to adjust the value; hold **Ctrl** while dragging for fine adjustment or **Shift** for extra-fine adjustment.
 - Use the mouse wheel for incremental adjustment.
 - Double-click to restore the value captured in Settings.
+- In Settings, enable **Auto open plugin when selected** to open a plugin's floating GUI whenever you select it from the plugin dropdown. The option is saved per knob.
+- Use the **Open Plugin** / **Close Plugin** button in Settings to show or hide the selected plugin GUI.
+- Settings tooltips are on by default; keep the pointer still over a setting for one second to see its description. Toggle **Show tooltips** to turn them off.
+- Settings are organized into **Target**, **Appearance**, **Behavior**, and **Manage** tabs.
+- The Settings window has a fixed height sized for the full Target tab, auto-fits its width, and keeps credits anchored at the bottom.
+- Running the script again while an instance is open displays a notice instead of opening a duplicate.
 - Right-click the window background to open Settings. Right-clicking the knob does not enter a value.
 
 ## Install
 
-1. Copy [`TPAM - Universal Knob v0.3.1.lua`](TPAM%20-%20Universal%20Knob%20v0.3.1.lua) into REAPER's `Scripts` folder.
-2. In REAPER, open **Actions > Show action list**, click **New action > Load ReaScript**, and select the Lua file.
-3. Run **TPAM - Universal Knob v0.3.1** from the Action List.
+1. In REAPER, open **Actions > Show action list**, click **New action > Load ReaScript**, and select the Lua file. It can be outside REAPER's `Scripts` folder.
+2. Run **TPAM - Universal Knob v0.4.3** from the Action List. On first run, it copies or overwrites its copy in `Scripts`, enables the `__startup.lua` hook, and registers the `Scripts` copy in the Action List. If you loaded it from elsewhere, the original entry and any earlier v0.4.x Action List entry are removed. You can later disable startup in Settings.
 
-For setup, controls, startup behavior, and uninstall instructions, see the [Universal Knob v0.3.1 manual](TPAM%20-%20Universal%20Knob%20v0.3.1%20-%20Manual.pdf).
+For detailed setup, controls, startup behavior, and uninstall instructions, see the [Universal Knob v0.4.3 manual](MANUAL.md). The PDF manual is for v0.3.1.
 
 ## Release history
 
