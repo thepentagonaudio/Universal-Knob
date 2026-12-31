@@ -11,10 +11,6 @@
 - Clarified the plugin auto-open setting label.
 - Updated first-run installation to migrate v0.4.2 and earlier v0.4.x Action List entries.
 
-### Documentation
-
-- [Universal Knob v0.4.3 manual](MANUAL.md)
-
 ### Download
 
 - [Universal Knob v0.4.3.lua](TPAM%20-%20Universal%20Knob%20v0.4.3.lua)

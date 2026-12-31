@@ -25,7 +25,7 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 1. In REAPER, open **Actions > Show action list**, click **New action > Load ReaScript**, and select the Lua file. It can be outside REAPER's `Scripts` folder.
 2. Run **TPAM - Universal Knob v0.4.3** from the Action List. On first run, it copies or overwrites its copy in `Scripts`, enables the `__startup.lua` hook, and registers the `Scripts` copy in the Action List. If you loaded it from elsewhere, the original entry and any earlier v0.4.x Action List entry are removed. You can later disable startup in Settings.
 
-For detailed setup, controls, startup behavior, and uninstall instructions, see the [Universal Knob v0.4.3 manual](MANUAL.md). The PDF manual is for v0.3.1.
+For setup, controls, startup behavior, and uninstall instructions, see the [Universal Knob v0.3.1 manual](TPAM%20-%20Universal%20Knob%20v0.3.1%20-%20Manual.pdf).
 
 ## Release history
 
