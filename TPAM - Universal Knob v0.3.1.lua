@@ -1,4 +1,4 @@
---[[ TPAM Universal Knob v0.3 (optimized)
+--[[ TPAM Universal Knob v0.3.1 (optimized)
      Original concept and code: Fernando Matias / The Pentagon Audio Manufacturers
      Requires REAPER and ReaImGui 0.10+
      Maintains extstate section UniversalKnobV90 for existing saved knobs.
@@ -54,7 +54,7 @@ local function load_knob(id)
     send_index=tonumber(g('send_index','0')) or 0,track_field=g('track_field','volume'),
     accent=tonumber(g('accent',tostring(CFG.accent))) or CFG.accent,
     brightness=tonumber(g('brightness','100')) or 100,reset_value=tonumber(g('reset_value','.5')) or .5,
-    reset_valid=g('reset_valid','false')=='true',open=true,settings_open=false,text_popup=false,text_buf=''}
+    reset_valid=g('reset_valid','false')=='true',open=true,settings_open=false}
   c.name_edit=c.name;c.title=c.name;c.ctx=ImGui.CreateContext(c.name)
   c.win_x=tonumber(g('win_x',''));c.win_y=tonumber(g('win_y',''))
   c.win_w=tonumber(g('win_w',''));c.win_h=tonumber(g('win_h',''))
@@ -63,7 +63,7 @@ end
 for s in read('ids',''):gmatch('%d+') do local id=tonumber(s);ids[#ids+1]=id;knobs[#knobs+1]=load_knob(id);next_id=max(next_id,id+1) end
 if #ids==0 then ids[1]=1;knobs[1]=load_knob(1);next_id=2;save_knob(knobs[1]);save_registry() end
 local function add_knob() local id=next_id;next_id=id+1;ids[#ids+1]=id;local c=load_knob(id);knobs[#knobs+1]=c;save_knob(c);save_registry() end
-local function invalidate(c) c.cached_target=nil;c.cached_track=nil;c.cached_fx=nil;c.cache_check=0 end
+local function invalidate(c) c.cached_track=nil;c.cached_fx=nil end
 local function disconnect(c)
   c.target_kind='none';c.fx_guid='';c.param=0;c.send_category=0;c.send_index=0
   c.track_field='volume';c.reset_valid=false;c.reset_value=.5;c.accent=CFG.accent
@@ -78,7 +78,7 @@ local function terminate(c)
   for i,id in ipairs(ids) do if id==c.id then table.remove(ids,i);break end end
   save_registry();c.open=false;c.settings_open=false
 end
-local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.3.lua'
+local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.3.1.lua'
 local STARTUP_FILE_NAME='__startup.lua'
 local START_HEADER='-- Start script: Universal Knob (TPAM)'
 local STARTUP_MARKER='pcall(dofile, [['
@@ -234,19 +234,6 @@ local function display(t)
   end
   local db=-60+72*v;return db<=-59.95 and '-inf dB' or string.format('%.1f dB',db)
 end
-local function parse(t,s)
-  s=(s or ''):lower():gsub(',','.'):gsub('%s+','')
-  local n=tonumber(s:match('[-+]?%d*%.?%d+'));if not n then return nil end
-  if t.kind~='fx' and t.field=='pan' then
-    local sign=s:find('l') and -1 or 1
-    if not s:find('[lr]') and n>=-1 and n<=1 then return (n+1)/2 end
-    return clamp((sign*n/100+1)/2,0,1)
-  end
-  if t.kind~='fx' then return clamp((n+60)/72,0,1) end
-  if s:find('%%') then return clamp(n/100,0,1) end
-  if n<0 or n>1 or s:find('[a-z]') then return n,true end
-  return clamp(n,0,1)
-end
 local function combo(ctx,label,preview,items,selected)
   ImGui.SetNextItemWidth(ctx,-1);local result=selected
   if ImGui.BeginCombo(ctx,label,preview) then
@@ -290,9 +277,6 @@ local function interact(c,g,value,w,h)
   if hovered and ImGui.IsMouseDoubleClicked(ctx,0) and c.reset_valid then
     c.drag_y=nil;c.drag_value=nil;return true,clamp(c.reset_value,0,1)
   end
-  if hovered and ImGui.IsMouseClicked(ctx,1) then
-    local t=resolve(c);if t then c.text_buf=display(t);c.text_popup=true end
-  end
   if active then
     local _,my=ImGui.GetMousePos(ctx)
     if c.drag_y==nil then c.drag_y=my;c.drag_value=value end
@@ -300,29 +284,6 @@ local function interact(c,g,value,w,h)
   else c.drag_y=nil;c.drag_value=nil end
   if hovered then local wheel=ImGui.GetMouseWheel(ctx);if wheel~=0 then v=clamp(v+wheel*CFG.wheel,0,1) end end
   return abs(v-value)>0.000001,v
-end
-local function popup(c,t)
-  local ctx=c.ctx
-  if c.text_popup then ImGui.OpenPopup(ctx,'Enter value');c.text_popup=false end
-  if ImGui.BeginPopupModal(ctx,'Enter value',true,ImGui.WindowFlags_AlwaysAutoResize) then
-    ImGui.Text(ctx,'Value (normalized, %, dB, L/R):');ImGui.SetNextItemWidth(ctx,220)
-    local enter,text=ImGui.InputText(ctx,'##value',c.text_buf,ImGui.InputTextFlags_EnterReturnsTrue)
-    c.text_buf=text
-    local apply=ImGui.Button(ctx,'Apply')
-    ImGui.SameLine(ctx);local cancel=ImGui.Button(ctx,'Cancel')
-    if enter or apply then
-      local v,raw=parse(t,c.text_buf)
-      if v~=nil then
-        if raw and t.kind=='fx' then
-          local _,min_value,max_value=reaper.TrackFX_GetParamEx(t.track,t.fx,t.param)
-          if min_value~=nil and max_value~=nil then v=clamp(v,min_value,max_value) end
-          reaper.TrackFX_SetParam(t.track,t.fx,t.param,v)
-        else set_value(t,v) end
-      end
-      ImGui.CloseCurrentPopup(ctx)
-    elseif cancel then ImGui.CloseCurrentPopup(ctx) end
-    ImGui.EndPopup(ctx)
-  end
 end
 local function settings(c)
   local ctx=c.ctx;ImGui.Text(ctx,'Universal Knob Settings');separator(ctx)
@@ -440,7 +401,7 @@ local function settings(c)
     end
   end
   separator(ctx);ImGui.PushStyleColor(ctx,ImGui.Col_Text,c.accent)
-  ImGui.Text(ctx,'TPAM - Universal Knob v0.3')
+  ImGui.Text(ctx,'TPAM - Universal Knob v0.3.1')
   ImGui.Text(ctx,'Vibe coded by Fernando Matias')
   ImGui.Text(ctx,'The Pentagon Audio Manufacturers')
   ImGui.Text(ctx,'Always use AI for good :)')
@@ -458,8 +419,6 @@ local function main_page(c)
   local changed,new_value=interact(c,g,value,w,h)
   if changed then set_value(t,new_value) end
   draw_knob(c,g,changed and target_value(t) or value,display(t))
-  if ImGui.IsWindowHovered(ctx) and ImGui.IsMouseClicked(ctx,1) and not ImGui.IsItemHovered(ctx) then c.settings_open=true end
-  popup(c,t)
 end
 local function save_geometry(c,x,y,w,h)
   if c.last_x==x and c.last_y==y and c.last_w==w and c.last_h==h then return end
