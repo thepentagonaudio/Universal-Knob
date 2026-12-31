@@ -14,6 +14,7 @@
 ### Download
 
 - [Universal Knob v0.4.3.lua](TPAM%20-%20Universal%20Knob%20v0.4.3.lua)
+- [Universal Knob v0.4.3 manual](MANUAL.md)
 
 ## v0.4.2 — 2026-12-31
 
@@ -66,7 +67,6 @@
 ### Downloads
 
 - [Universal Knob v0.3.1.lua](TPAM%20-%20Universal%20Knob%20v0.3.1.lua)
-- [Universal Knob v0.3.1 Manual](TPAM%20-%20Universal%20Knob%20v0.3.1%20-%20Manual.pdf)
 
 ## v0.3 — 2026-12-30
 
