@@ -1,4 +1,4 @@
---[[ TPAM Universal Knob v0.3.1 (optimized)
+--[[ TPAM Universal Knob v0.4.3 (optimized)
      Original concept and code: Fernando Matias / The Pentagon Audio Manufacturers
      Requires REAPER and ReaImGui 0.10+
      Maintains extstate section UniversalKnobV90 for existing saved knobs.
@@ -9,7 +9,21 @@ local ImGui = require 'imgui' '0.10'
 local PI, sin, cos, abs, floor, min, max = math.pi, math.sin, math.cos, math.abs, math.floor, math.min, math.max
 local CFG = {section='UniversalKnobV90',default_name='Universal Knob',body=0x353A42FF,border=0x16191EFF,
   track=0x606873FF,accent=0x42B8EFFF,white=0xFFFFFFFF,body_factor=.34,arc_factor=.43,
-  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,drag=200,fine_drag=2000}
+  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,
+  drag=200,fine_drag=2000,extra_fine_drag=20000}
+local instance_key='instance_running'
+if reaper.GetExtState(CFG.section,instance_key)~='' then
+  reaper.MB('TPAM - Universal Knob is already running. Close the existing instance before starting it again.',
+    'TPAM - Universal Knob',0)
+  return
+end
+local instance_token=tostring(reaper.time_precise())
+reaper.SetExtState(CFG.section,instance_key,instance_token,false)
+reaper.atexit(function()
+  if reaper.GetExtState(CFG.section,instance_key)==instance_token then
+    reaper.DeleteExtState(CFG.section,instance_key,false)
+  end
+end)
 local function clamp(x,a,b) return max(a,min(b,x)) end
 local function read(k,d) local v=reaper.GetExtState(CFG.section,k);return v~='' and v or d end
 local function store(k,v) reaper.SetExtState(CFG.section,k,tostring(v),true) end
@@ -41,7 +55,7 @@ for i=0,CFG.segments do
   local a=CFG.start_angle+(CFG.end_angle-CFG.start_angle)*i/CFG.segments
   points[i]={cos(a),sin(a)}
 end
-local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index','track_field','accent','brightness','reset_value','reset_valid'}
+local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index','track_field','open_fx_gui','show_tooltips','accent','brightness','reset_value','reset_valid'}
 local knobs,ids={},{}
 local next_id=tonumber(read('next_id','1')) or 1
 local function save_knob(c) for _,f in ipairs(fields) do store(prefix(c.id)..f,c[f]) end end
@@ -52,6 +66,8 @@ local function load_knob(id)
     track_mode=g('track_mode','master'),track_guid=g('track_guid',''),target_kind=g('target_kind','none'),
     fx_guid=g('fx_guid',''),param=tonumber(g('param','0')) or 0,send_category=tonumber(g('send_category','0')) or 0,
     send_index=tonumber(g('send_index','0')) or 0,track_field=g('track_field','volume'),
+    open_fx_gui=g('open_fx_gui','false')=='true',
+    show_tooltips=g('show_tooltips','true')=='true',
     accent=tonumber(g('accent',tostring(CFG.accent))) or CFG.accent,
     brightness=tonumber(g('brightness','100')) or 100,reset_value=tonumber(g('reset_value','.5')) or .5,
     reset_valid=g('reset_valid','false')=='true',open=true,settings_open=false}
@@ -78,7 +94,7 @@ local function terminate(c)
   for i,id in ipairs(ids) do if id==c.id then table.remove(ids,i);break end end
   save_registry();c.open=false;c.settings_open=false
 end
-local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.3.1.lua'
+local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.4.3.lua'
 local STARTUP_FILE_NAME='__startup.lua'
 local START_HEADER='-- Start script: Universal Knob (TPAM)'
 local STARTUP_MARKER='pcall(dofile, [['
@@ -86,8 +102,14 @@ local function folder()
   local r=reaper.GetResourcePath();if not r or r=='' then return nil end
   local sep=package.config:sub(1,1);return r..sep..'Scripts',sep
 end
+local function source_script_context()
+  local _,path,section_id=reaper.get_action_context()
+  if path and path:match('([^/\\]+)$')==SCRIPT_FILE_NAME then return path,section_id end
+  return nil,section_id
+end
 local function script_path()
-  local _,p=reaper.get_action_context();if p and p~='' then return p end
+  local p=source_script_context()
+  if p then return p end
   local f,s=folder();return f and (f..s..SCRIPT_FILE_NAME) or nil
 end
 local function read_file(path)
@@ -135,6 +157,34 @@ local function startup_hook_installed()
   local data=read_file(f..s..STARTUP_FILE_NAME)
   return data~=nil and data:find(START_HEADER,1,true)~=nil
 end
+local function first_run_setup()
+  if read('first_run_setup_v043','false')=='true' then return end
+  local source_path,section_id=source_script_context()
+  local scripts_folder,sep=folder()
+  local dst,err=install_copy()
+  if not dst then reaper.MB(err,'TPAM - Universal Knob',0);return end
+  local ok,msg=set_startup_hook(true)
+  if not ok then reaper.MB(msg,'TPAM - Universal Knob',0);return end
+  section_id=tonumber(section_id) or 0
+  if section_id<0 then section_id=0 end
+  local command_id=reaper.AddRemoveReaScript(true,section_id,dst,true)
+  if not command_id or command_id==0 then
+    reaper.MB('Could not add '..dst..' to the Action List. The original entry was kept.','TPAM - Universal Knob',0)
+    return
+  end
+  if source_path and source_path~=dst then
+    reaper.AddRemoveReaScript(false,section_id,source_path,true)
+    if section_id~=0 then reaper.AddRemoveReaScript(false,0,source_path,true) end
+  end
+  for _,version in ipairs({'v0.4.2','v0.4.1','v0.4'}) do
+    local previous_path=scripts_folder..sep..'TPAM - Universal Knob '..version..'.lua'
+    if previous_path~=dst then
+      reaper.AddRemoveReaScript(false,section_id,previous_path,true)
+      if section_id~=0 then reaper.AddRemoveReaScript(false,0,previous_path,true) end
+    end
+  end
+  store('first_run_setup_v043','true')
+end
 local function full_reset()
   for _,id in ipairs(ids) do erase(id) end
   for _,k in ipairs({'ids','next_id','startup_installed'}) do reaper.DeleteExtState(CFG.section,k,true) end
@@ -147,17 +197,22 @@ local function uninstall()
   local f,s=folder()
   if not f then return false,hook_err or 'REAPER resource path unavailable.' end
   local path=f..s..SCRIPT_FILE_NAME
-  local _,_,section_id=reaper.get_action_context()
+  local _,source_path,section_id=reaper.get_action_context()
   section_id=tonumber(section_id) or 0
   if section_id<0 then section_id=0 end
-  reaper.AddRemoveReaScript(false,section_id,path,true)
-  if section_id~=0 then reaper.AddRemoveReaScript(false,0,path,true) end
+  local paths={path}
+  if source_path and source_path~='' and source_path~=path then paths[#paths+1]=source_path end
+  for _,action_path in ipairs(paths) do
+    reaper.AddRemoveReaScript(false,section_id,action_path,true)
+    if section_id~=0 then reaper.AddRemoveReaScript(false,0,action_path,true) end
+  end
   local removed,remove_err=os.remove(path)
   if not removed then
     local message='Cannot delete '..path..': '..tostring(remove_err)
     if not hook_ok then message=message..'\n'..tostring(hook_err) end
     return false,message
   end
+  reaper.DeleteExtState(CFG.section,'first_run_setup_v043',true)
   if not hook_ok then return false,tostring(hook_err) end
   return true
 end
@@ -244,6 +299,24 @@ local function combo(ctx,label,preview,items,selected)
   end
   return result
 end
+local function item_tooltip(c,key,text)
+  if not c.show_tooltips or not ImGui.IsItemHovered(c.ctx) then return end
+  c.tooltip_seen=true
+  local x,y=ImGui.GetMousePos(c.ctx);local now=reaper.time_precise()
+  local hover=c.tooltip_hover
+  if not hover or hover.key~=key or abs(x-hover.x)>1.5 or abs(y-hover.y)>1.5 then
+    c.tooltip_hover={key=key,x=x,y=y,since=now}
+    return
+  end
+  if now-hover.since>=1 then
+    ImGui.SetNextWindowSize(c.ctx,340,0,ImGui.Cond_Always)
+    ImGui.BeginTooltip(c.ctx)
+    ImGui.PushTextWrapPos(c.ctx,320)
+    ImGui.TextWrapped(c.ctx,text)
+    ImGui.PopTextWrapPos(c.ctx)
+    ImGui.EndTooltip(c.ctx)
+  end
+end
 local function separator(ctx) ImGui.Spacing(ctx);ImGui.Separator(ctx);ImGui.Spacing(ctx) end
 local function geometry(x,y,w,h)
   local top=CFG.arc_factor+CFG.thickness_factor/2;local bottom=CFG.body_factor
@@ -272,7 +345,9 @@ local function interact(c,g,value,w,h)
   ImGui.SetCursorScreenPos(ctx,g.cx-size/2,g.cy-size/2)
   ImGui.InvisibleButton(ctx,'##rotary',size,size)
   local hovered=ImGui.IsItemHovered(ctx);local active=ImGui.IsItemActive(ctx)
-  local fine=(ImGui.GetKeyMods(ctx)&ImGui.Mod_Ctrl)~=0
+  local mods=ImGui.GetKeyMods(ctx)
+  local drag_scale=(mods&ImGui.Mod_Shift)~=0 and CFG.extra_fine_drag or
+    ((mods&ImGui.Mod_Ctrl)~=0 and CFG.fine_drag or CFG.drag)
   local v=value
   if hovered and ImGui.IsMouseDoubleClicked(ctx,0) and c.reset_valid then
     c.drag_y=nil;c.drag_value=nil;return true,clamp(c.reset_value,0,1)
@@ -280,128 +355,202 @@ local function interact(c,g,value,w,h)
   if active then
     local _,my=ImGui.GetMousePos(ctx)
     if c.drag_y==nil then c.drag_y=my;c.drag_value=value end
-    v=clamp(c.drag_value+(c.drag_y-my)/(fine and CFG.fine_drag or CFG.drag),0,1)
+    c.drag_value=clamp(c.drag_value+(c.drag_y-my)/drag_scale,0,1)
+    c.drag_y=my
+    v=c.drag_value
   else c.drag_y=nil;c.drag_value=nil end
   if hovered then local wheel=ImGui.GetMouseWheel(ctx);if wheel~=0 then v=clamp(v+wheel*CFG.wheel,0,1) end end
   return abs(v-value)>0.000001,v
 end
 local function settings(c)
   local ctx=c.ctx;ImGui.Text(ctx,'Universal Knob Settings');separator(ctx)
-  ImGui.Text(ctx,'Track / Bus')
-  local tracks={{name='Monitoring FX',mode='monitor'},{name='Master Bus',mode='master'}}
-  for i=0,reaper.CountTracks(0)-1 do
-    local t=reaper.GetTrack(0,i);local _,name=reaper.GetTrackName(t,'')
-    tracks[#tracks+1]={name=(i+1)..': '..(name~='' and name or 'Track '..(i+1)),mode='track',guid=track_guid(t)}
-  end
-  local selected=0
-  for i,item in ipairs(tracks) do
-    if item.mode==c.track_mode and (item.mode~='track' or item.guid==c.track_guid) then selected=i;break end
-  end
-  local pick=combo(ctx,'##track',tracks[selected] and tracks[selected].name or 'Missing track',tracks,selected)
-  if pick~=selected and tracks[pick] then
-    c.track_mode=tracks[pick].mode;c.track_guid=tracks[pick].guid or '';disconnect(c)
-  end
-  ImGui.Spacing(ctx);ImGui.Text(ctx,'Target')
-  local kinds={{name='Disconnected',value='none'},{name='Plugin parameter',value='fx'},
-    {name='Track volume / pan',value='track'},{name='Send / hardware output',value='send'}}
-  selected=1;for i,item in ipairs(kinds) do if item.value==c.target_kind then selected=i;break end end
-  pick=combo(ctx,'##kind',kinds[selected].name,kinds,selected)
-  if pick~=selected then c.target_kind=kinds[pick].value;c.fx_guid='';c.param=0;c.reset_valid=false;invalidate(c);save_knob(c) end
-  local t=get_track(c)
-  if c.target_kind=='fx' then
-    ImGui.Spacing(ctx);ImGui.Text(ctx,'Plugin');local plugins={}
-    if t then
-      local rec=c.track_mode=='monitor';local count=rec and reaper.TrackFX_GetRecCount(t) or reaper.TrackFX_GetCount(t)
-      for i=0,count-1 do
-        local fx=(rec and 0x1000000 or 0)+i;local _,name=reaper.TrackFX_GetFXName(t,fx,'')
-        plugins[#plugins+1]={name=name,guid=reaper.TrackFX_GetFXGUID(t,fx) or ''}
+  if ImGui.BeginTabBar(ctx,'##settings_tabs') then
+    if ImGui.BeginTabItem(ctx,'Target') then
+      ImGui.Text(ctx,'Track / Bus')
+      local tracks={{name='Monitoring FX',mode='monitor'},{name='Master Bus',mode='master'}}
+      for i=0,reaper.CountTracks(0)-1 do
+        local t=reaper.GetTrack(0,i);local _,name=reaper.GetTrackName(t,'')
+        tracks[#tracks+1]={name=(i+1)..': '..(name~='' and name or 'Track '..(i+1)),mode='track',guid=track_guid(t)}
       end
-    end
-    selected=0;for i,item in ipairs(plugins) do if item.guid==c.fx_guid then selected=i;break end end
-    if #plugins>0 then
-      pick=combo(ctx,'##fx',plugins[selected] and plugins[selected].name or 'Select plugin',plugins,selected)
-      if pick~=selected and plugins[pick] then c.fx_guid=plugins[pick].guid;c.param=0;c.reset_valid=false;invalidate(c);save_knob(c) end
-    else ImGui.TextDisabled(ctx,'No FX available.') end
-    ImGui.Spacing(ctx);ImGui.Text(ctx,'Parameter')
-    local target=resolve(c)
-    if target then
-      local parameters={};local count=reaper.TrackFX_GetNumParams(target.track,target.fx)
-      for i=0,count-1 do local _,name=reaper.TrackFX_GetParamName(target.track,target.fx,i,'');parameters[#parameters+1]={name=name} end
-      selected=c.param+1
-      pick=combo(ctx,'##param',parameters[selected] and parameters[selected].name or 'Select parameter',parameters,selected)
-      if pick~=selected and parameters[pick] then c.param=pick-1;c.reset_valid=false;save_knob(c) end
-    else ImGui.TextDisabled(ctx,'No parameter available.') end
-  elseif c.target_kind=='send' then
-    ImGui.Spacing(ctx);ImGui.Text(ctx,'Send / Hardware Output');local sends={}
-    if t then
-      for _,category in ipairs({0,1}) do
-        for i=0,reaper.GetTrackNumSends(t,category)-1 do
-          local _,name=reaper.GetTrackSendName(t,i,'')
-          sends[#sends+1]={name=(category==1 and 'HW: ' or 'Send: ')..(name~='' and name or (category==1 and 'Output '..(i+1) or tostring(i+1))),category=category,index=i}
+      local selected=0
+      for i,item in ipairs(tracks) do
+        if item.mode==c.track_mode and (item.mode~='track' or item.guid==c.track_guid) then selected=i;break end
+      end
+      local pick=combo(ctx,'##track',tracks[selected] and tracks[selected].name or 'Missing track',tracks,selected)
+      item_tooltip(c,'track','Choose the track or bus whose FX, volume, pan, or sends this knob controls.')
+      if pick~=selected and tracks[pick] then
+        c.track_mode=tracks[pick].mode;c.track_guid=tracks[pick].guid or '';disconnect(c)
+      end
+      ImGui.Spacing(ctx);ImGui.Text(ctx,'Target')
+      local kinds={{name='Disconnected',value='none'},{name='Plugin parameter',value='fx'},
+        {name='Track volume / pan',value='track'},{name='Send / hardware output',value='send'}}
+      selected=1;for i,item in ipairs(kinds) do if item.value==c.target_kind then selected=i;break end end
+      pick=combo(ctx,'##kind',kinds[selected].name,kinds,selected)
+      item_tooltip(c,'target_kind','Choose whether this knob controls a plugin parameter, track volume or pan, a send, or nothing.')
+      if pick~=selected then c.target_kind=kinds[pick].value;c.fx_guid='';c.param=0;c.reset_valid=false;invalidate(c);save_knob(c) end
+      local t=get_track(c)
+      if c.target_kind=='fx' then
+        ImGui.Spacing(ctx);ImGui.Text(ctx,'Plugin');local plugins={}
+        if t then
+          local rec=c.track_mode=='monitor';local count=rec and reaper.TrackFX_GetRecCount(t) or reaper.TrackFX_GetCount(t)
+          for i=0,count-1 do
+            local fx=(rec and 0x1000000 or 0)+i;local _,name=reaper.TrackFX_GetFXName(t,fx,'')
+            plugins[#plugins+1]={name=name,guid=reaper.TrackFX_GetFXGUID(t,fx) or ''}
+          end
         end
+        selected=0;for i,item in ipairs(plugins) do if item.guid==c.fx_guid then selected=i;break end end
+        if #plugins>0 then
+          pick=combo(ctx,'##fx',plugins[selected] and plugins[selected].name or 'Select plugin',plugins,selected)
+          item_tooltip(c,'plugin','Choose a plugin on the selected track or bus.')
+          if pick~=selected and plugins[pick] then
+            c.fx_guid=plugins[pick].guid;c.param=0;c.reset_valid=false;invalidate(c);save_knob(c)
+            if c.open_fx_gui then
+              local target=resolve(c)
+              if target then reaper.TrackFX_Show(target.track,target.fx,3) end
+            end
+          end
+        else ImGui.TextDisabled(ctx,'No FX available.') end
+        local selected_fx=resolve(c)
+        if selected_fx then
+          local plugin_open=reaper.TrackFX_GetOpen(selected_fx.track,selected_fx.fx)
+          local button_label=plugin_open and 'Close Plugin' or 'Open Plugin'
+          if ImGui.Button(ctx,button_label) then
+            reaper.TrackFX_Show(selected_fx.track,selected_fx.fx,plugin_open and 2 or 3)
+          end
+          item_tooltip(c,'open_plugin',plugin_open and 'Close the selected plugin GUI.' or 'Open the selected plugin GUI.')
+        end
+        ImGui.Spacing(ctx);ImGui.Text(ctx,'Parameter')
+        local target=resolve(c)
+        if target then
+          local parameters={};local count=reaper.TrackFX_GetNumParams(target.track,target.fx)
+          for i=0,count-1 do local _,name=reaper.TrackFX_GetParamName(target.track,target.fx,i,'');parameters[#parameters+1]={name=name} end
+          selected=c.param+1
+          pick=combo(ctx,'##param',parameters[selected] and parameters[selected].name or 'Select parameter',parameters,selected)
+          item_tooltip(c,'plugin_parameter','Choose which parameter of the selected plugin this knob adjusts.')
+          if pick~=selected and parameters[pick] then c.param=pick-1;c.reset_valid=false;save_knob(c) end
+        else ImGui.TextDisabled(ctx,'No parameter available.') end
+      elseif c.target_kind=='send' then
+        ImGui.Spacing(ctx);ImGui.Text(ctx,'Send / Hardware Output');local sends={}
+        if t then
+          for _,category in ipairs({0,1}) do
+            for i=0,reaper.GetTrackNumSends(t,category)-1 do
+              local _,name=reaper.GetTrackSendName(t,i,'')
+              sends[#sends+1]={name=(category==1 and 'HW: ' or 'Send: ')..
+                (name~='' and name or (category==1 and 'Output '..(i+1) or tostring(i+1))),
+                category=category,index=i}
+            end
+          end
+        end
+        selected=0
+        for i,item in ipairs(sends) do
+          if item.category==c.send_category and item.index==c.send_index then selected=i;break end
+        end
+        if #sends>0 then
+          pick=combo(ctx,'##send',sends[selected] and sends[selected].name or 'Select output',sends,selected)
+          item_tooltip(c,'send','Choose a track send or hardware output to control.')
+          if pick~=selected and sends[pick] then
+            c.send_category=sends[pick].category;c.send_index=sends[pick].index;c.reset_valid=false;save_knob(c)
+          end
+        else ImGui.TextDisabled(ctx,'No sends or hardware outputs.') end
       end
+      if c.target_kind=='track' or c.target_kind=='send' then
+        ImGui.Spacing(ctx);ImGui.Text(ctx,c.target_kind=='track' and 'Track parameter' or 'Parameter')
+        local params={{name='Volume',value='volume'},{name='Pan',value='pan'}}
+        selected=c.track_field=='pan' and 2 or 1
+        pick=combo(ctx,c.target_kind=='track' and '##trackfield' or '##sendfield',params[selected].name,params,selected)
+        item_tooltip(c,'track_parameter','Choose whether this knob controls volume or pan.')
+        if pick~=selected then c.track_field=params[pick].value;c.reset_valid=false;save_knob(c) end
+      end
+      ImGui.Spacing(ctx)
+      if ImGui.Button(ctx,'Capture Current Value') then
+        local target=resolve(c);if target then c.reset_value=target_value(target);c.reset_valid=true;save_knob(c) end
+      end
+      item_tooltip(c,'capture_value','Save the current target value for restoring with a double-click on the knob.')
+      ImGui.TextDisabled(ctx,c.reset_valid and string.format('Double-click restores %.3f',c.reset_value) or
+        'Capture a value for double-click restore.')
+      if ImGui.Button(ctx,'Reset This Knob') then disconnect(c) end
+      item_tooltip(c,'reset_knob','Disconnect this knob from its current target and restore its default settings.')
+      ImGui.EndTabItem(ctx)
     end
-    selected=0
-    for i,item in ipairs(sends) do if item.category==c.send_category and item.index==c.send_index then selected=i;break end end
-    if #sends>0 then
-      pick=combo(ctx,'##send',sends[selected] and sends[selected].name or 'Select output',sends,selected)
-      if pick~=selected and sends[pick] then c.send_category=sends[pick].category;c.send_index=sends[pick].index;c.reset_valid=false;save_knob(c) end
-    else ImGui.TextDisabled(ctx,'No sends or hardware outputs.') end
-  end
-  if c.target_kind=='track' or c.target_kind=='send' then
-    ImGui.Spacing(ctx);ImGui.Text(ctx,c.target_kind=='track' and 'Track parameter' or 'Parameter')
-    local params={{name='Volume',value='volume'},{name='Pan',value='pan'}}
-    selected=c.track_field=='pan' and 2 or 1
-    pick=combo(ctx,c.target_kind=='track' and '##trackfield' or '##sendfield',params[selected].name,params,selected)
-    if pick~=selected then c.track_field=params[pick].value;c.reset_valid=false;save_knob(c) end
-  end
-  ImGui.Spacing(ctx)
-  if ImGui.Button(ctx,'Capture Current Value') then
-    local target=resolve(c);if target then c.reset_value=target_value(target);c.reset_valid=true;save_knob(c) end
-  end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx,'Reset This Knob') then disconnect(c) end
-  ImGui.TextDisabled(ctx,c.reset_valid and string.format('Double-click restores %.3f',c.reset_value) or 'Capture a value for double-click restore.')
-  separator(ctx);ImGui.Text(ctx,'Accent Color')
-  if ImGui.Button(ctx,'Pick Color') then
-    local accepted,color=reaper.GR_SelectColor(nil,native(c.accent))
-    if accepted~=0 then c.accent=rgba(color);save_knob(c) end
-  end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx,'Original Color') then c.accent=CFG.accent;save_knob(c) end
-  ImGui.SameLine(ctx);ImGui.ColorButton(ctx,'##swatch',c.accent,0,28,20)
-  ImGui.Spacing(ctx);ImGui.Text(ctx,'Background Brightness (%)');ImGui.SetNextItemWidth(ctx,-1)
-  local changed,b=ImGui.SliderInt(ctx,'##brightness',c.brightness,50,120)
-  if changed then c.brightness=b;save_knob(c) end
-  separator(ctx);ImGui.Text(ctx,'Window Name');ImGui.SetNextItemWidth(ctx,-1)
-  local name_changed,name=ImGui.InputText(ctx,'##name',c.name_edit)
-  if name_changed then c.name_edit=name end
-  if ImGui.IsItemDeactivatedAfterEdit(ctx) then c.name=clean_name(c.name_edit);c.name_edit=c.name;save_knob(c) end
-  ImGui.TextDisabled(ctx,'Name changes apply next launch.')
-  separator(ctx);ImGui.Text(ctx,'Startup')
-  local hooked=startup_hook_installed()
-  if ImGui.Checkbox(ctx,'Run on REAPER startup',hooked) then
-    local ok,msg=set_startup_hook(not hooked)
-    if not ok then reaper.MB(msg,'TPAM - Universal Knob',0) end
-    hooked=startup_hook_installed()
-  end
-  ImGui.TextDisabled(ctx,hooked and 'Hook installed in __startup.lua.' or 'Not installed. Tick the box to add it.')
-  separator(ctx)
-  if ImGui.Button(ctx,'Add Another Knob') then add_knob() end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx,'Terminate This Knob') then terminate(c);return end
-  if ImGui.Button(ctx,'FULL RESET SCRIPT') then
-    if reaper.MB('Delete all knobs and all saved settings?','TPAM - Universal Knob',4)==6 then full_reset();return end
-  end
-  if ImGui.Button(ctx,'UNINSTALL') then
-    if reaper.MB('Delete all knobs and saved settings, remove the startup hook and Action List entry, and delete the script from REAPER/Scripts?','TPAM - Universal Knob',4)==6 then
-      local ok,msg=uninstall()
-      if not ok then reaper.MB(msg,'TPAM - Universal Knob',0) end
-      return
+    if ImGui.BeginTabItem(ctx,'Appearance') then
+      ImGui.Text(ctx,'Window Name');ImGui.SetNextItemWidth(ctx,-1)
+      local name_changed,name=ImGui.InputText(ctx,'##name',c.name_edit)
+      if name_changed then c.name_edit=name end
+      local name_finished=ImGui.IsItemDeactivatedAfterEdit(ctx)
+      item_tooltip(c,'window_name','Set the title shown on this knob window. The new title applies next launch.')
+      if name_finished then c.name=clean_name(c.name_edit);c.name_edit=c.name;save_knob(c) end
+      ImGui.TextDisabled(ctx,'Name changes apply next launch.')
+      separator(ctx);ImGui.Text(ctx,'Accent Color')
+      if ImGui.Button(ctx,'Pick Color') then
+        local accepted,color=reaper.GR_SelectColor(nil,native(c.accent))
+        if accepted~=0 then c.accent=rgba(color);save_knob(c) end
+      end
+      item_tooltip(c,'pick_color','Choose a custom color for this knob.')
+      ImGui.SameLine(ctx)
+      if ImGui.Button(ctx,'Original Color') then c.accent=CFG.accent;save_knob(c) end
+      item_tooltip(c,'original_color','Restore the default accent color.')
+      ImGui.SameLine(ctx);ImGui.ColorButton(ctx,'##swatch',c.accent,0,28,20)
+      item_tooltip(c,'color_preview','Preview the current accent color.')
+      ImGui.Spacing(ctx);ImGui.Text(ctx,'Background Brightness (%)');ImGui.SetNextItemWidth(ctx,-1)
+      local changed,b=ImGui.SliderInt(ctx,'##brightness',c.brightness,50,120)
+      if changed then c.brightness=b;save_knob(c) end
+      item_tooltip(c,'brightness','Adjust the brightness of this knob window background.')
+      ImGui.EndTabItem(ctx)
     end
+    if ImGui.BeginTabItem(ctx,'Behavior') then
+      ImGui.Spacing(ctx)
+      local tooltip_changed,show_tooltips=ImGui.Checkbox(ctx,'Show tooltips',c.show_tooltips)
+      if tooltip_changed then c.show_tooltips=show_tooltips;save_knob(c) end
+      item_tooltip(c,'show_tooltips','Show short descriptions after the pointer rests on a setting for at least one second.')
+      local changed,open_fx_gui=ImGui.Checkbox(ctx,'Auto open plugin when selected',c.open_fx_gui)
+      if changed then c.open_fx_gui=open_fx_gui;save_knob(c) end
+      item_tooltip(c,'auto_open','Automatically open the selected plugin GUI when you choose a plugin.')
+      local hooked=startup_hook_installed()
+      if ImGui.Checkbox(ctx,'Run on REAPER startup',hooked) then
+        local ok,msg=set_startup_hook(not hooked)
+        if not ok then reaper.MB(msg,'TPAM - Universal Knob',0) end
+        hooked=startup_hook_installed()
+      end
+      item_tooltip(c,'startup','Run this script automatically when REAPER starts.')
+      ImGui.TextDisabled(ctx,hooked and 'Hook installed in __startup.lua.' or 'Not installed. Tick the box to add it.')
+      ImGui.EndTabItem(ctx)
+    end
+    if ImGui.BeginTabItem(ctx,'Manage') then
+      ImGui.Spacing(ctx)
+      if ImGui.Button(ctx,'Add Another Knob') then add_knob() end
+      item_tooltip(c,'add_knob','Create another independent knob with its own settings.')
+      if ImGui.Button(ctx,'Terminate This Knob') then
+        terminate(c);c.close_settings_frame=true
+      end
+      if not c.close_settings_frame then
+        item_tooltip(c,'terminate_knob','Close and remove this knob and its saved settings.')
+        separator(ctx)
+        if ImGui.Button(ctx,'FULL RESET SCRIPT') then
+          if reaper.MB('Delete all knobs and all saved settings?','TPAM - Universal Knob',4)==6 then
+            full_reset();c.close_settings_frame=true
+          end
+        end
+        item_tooltip(c,'full_reset','Delete all knobs and saved settings and remove the startup hook.')
+        if ImGui.Button(ctx,'UNINSTALL') then
+          if reaper.MB('Delete all knobs and saved settings, remove the startup hook and Action List entry, and delete the script from REAPER/Scripts?','TPAM - Universal Knob',4)==6 then
+            local ok,msg=uninstall()
+            if not ok then reaper.MB(msg,'TPAM - Universal Knob',0) end
+            c.close_settings_frame=true
+          end
+        end
+        item_tooltip(c,'uninstall','Remove the installed script, Action List entry, startup hook, and saved settings.')
+      end
+      ImGui.EndTabItem(ctx)
+    end
+    ImGui.EndTabBar(ctx)
   end
-  separator(ctx);ImGui.PushStyleColor(ctx,ImGui.Col_Text,c.accent)
-  ImGui.Text(ctx,'TPAM - Universal Knob v0.3.1')
+  if c.close_settings_frame then c.close_settings_frame=nil;return end
+  local x,y=ImGui.GetWindowPos(ctx);local _,h=ImGui.GetWindowSize(ctx)
+  ImGui.SetCursorScreenPos(ctx,x+12,y+h-102)
+  ImGui.Separator(ctx)
+  ImGui.SetCursorScreenPos(ctx,x+12,y+h-92)
+  ImGui.PushStyleColor(ctx,ImGui.Col_Text,c.accent)
+  ImGui.Text(ctx,'TPAM - Universal Knob v0.4.3')
   ImGui.Text(ctx,'Vibe coded by Fernando Matias')
   ImGui.Text(ctx,'The Pentagon Audio Manufacturers')
   ImGui.Text(ctx,'Always use AI for good :)')
@@ -451,10 +600,16 @@ local function controller_frame(c)
   end
   c.open=open
   if c.settings_open and c.open then
-    local sf=ImGui.WindowFlags_NoDocking|ImGui.WindowFlags_NoCollapse|
-      ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse|ImGui.WindowFlags_AlwaysAutoResize
+    ImGui.SetNextWindowSize(ctx,0,500,ImGui.Cond_Always)
+    local sf=ImGui.WindowFlags_NoDocking|ImGui.WindowFlags_NoCollapse|ImGui.WindowFlags_NoResize|
+      ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse
     local shown,settings_open=ImGui.Begin(ctx,'Settings - '..c.name..'###UniversalKnobSettings_'..c.id,true,sf)
-    if shown then settings(c);ImGui.End(ctx) end
+    if shown then
+      c.tooltip_seen=false
+      settings(c)
+      if not c.tooltip_seen then c.tooltip_hover=nil end
+      ImGui.End(ctx)
+    end
     if settings_open==false then c.settings_open=false end
   end
   ImGui.PopStyleColor(ctx)
@@ -470,4 +625,5 @@ local function loop()
   end
   if any then reaper.defer(loop) end
 end
+first_run_setup()
 reaper.defer(loop)
