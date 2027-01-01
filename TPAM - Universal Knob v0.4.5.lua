@@ -449,12 +449,10 @@ local function routing_window_key(track)
   return track==reaper.GetMasterTrack(0) and 'master' or track_guid(track)
 end
 local function routing_window_open(track)
-  local list_windows=reaper.JS_Window_ListAllTop
-  local handle_from_address=reaper.JS_Window_HandleFromAddress
-  local get_title=reaper.JS_Window_GetTitle
+  local find_window=reaper.JS_Window_Find
   local is_visible=reaper.JS_Window_IsVisible
-  if list_windows and handle_from_address and get_title and is_visible then
-    local _,windows=list_windows()
+  local get_title=reaper.JS_Window_GetTitle
+  if find_window and is_visible and get_title then
     local master=track==reaper.GetMasterTrack(0)
     local expected
     if master then
@@ -466,15 +464,11 @@ local function routing_window_open(track)
       local number=floor(reaper.GetMediaTrackInfo_Value(track,'IP_TRACKNUMBER'))
       expected=prefix..' '..number..':'
     end
-    for address in (windows or ''):gmatch('[^,]+') do
-      local window=handle_from_address(address)
-      if window and is_visible(window) then
-        local title=get_title(window) or ''
-        if (master and title==expected) or
-          (not master and title:sub(1,#expected)==expected) then return true end
-      end
-    end
-    return false
+    local window=find_window(expected,false)
+    if not window or not is_visible(window) then return false end
+    local title=get_title(window) or ''
+    return (master and title==expected) or
+      (not master and title:sub(1,#expected)==expected)
   end
   return routing_window_states[routing_window_key(track)]==true
 end
