@@ -1,5 +1,34 @@
 # Release Notes
 
+## v0.4.5 — 2027-01-01
+
+### Highlights
+
+- Installed the script and skins under `Scripts/TPAM - Universal Knob`, with the images in its `knob_skins` subfolder.
+- Migrated known earlier root-level script and skin files into the new installation layout.
+- Updated uninstall to remove the installed script, bundled skin files and their folders.
+- Aligned all credits lines and added the build date in `Jan-01-2027` format.
+
+### Download
+
+- [Bundled installation package](https://github.com/thepentagonaudio/Universal-Knob/releases/download/v0.4.5/TPAM-Universal-Knob-v0.4.5.zip)
+- [Universal Knob v0.4.5.lua](TPAM%20-%20Universal%20Knob%20v0.4.5.lua)
+- [Universal Knob v0.4.5 manual](MANUAL.md)
+
+## v0.4.4 — 2027-01-01
+
+### Highlights
+
+- Added per-knob image-based Studio Black, Brushed Aluminum and Vintage Cream hardware styles, with Classic retained as the default.
+- Smoothed hardware image textures and toned down rim grooves to reduce aliasing when resized.
+- Kept hardware faces uncluttered at small sizes by removing the added scale ticks.
+- Bundled original, generic hardware artwork and updated installation/uninstall to manage its image assets.
+
+### Download
+
+- [Universal Knob v0.4.4.lua](TPAM%20-%20Universal%20Knob%20v0.4.4.lua)
+- [Universal Knob v0.4.4 manual](MANUAL.md)
+
 ## v0.4.3 — 2026-12-31
 
 ### Highlights

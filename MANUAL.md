@@ -1,5 +1,5 @@
 # TPAM Universal Knob
-## User Manual | Version 0.4.3
+## User Manual | Version 0.4.5
 
 ## 1 Overview
 
@@ -29,11 +29,11 @@ For an independent listening-level control, assign the knob to the gain or volum
 
 ### 2.3 Install Universal Knob
 
-- Save `TPAM - Universal Knob v0.4.3.lua`.
+- Save `TPAM - Universal Knob v0.4.5.lua` together with the `knob_skins` folder.
 - Open **Actions > Show action list**, choose **New action > Load ReaScript**, and select the Lua file. The source file can be outside REAPER's `Scripts` folder.
 - Run the action.
 
-On first start, the script copies or overwrites its installed copy in REAPER's `Scripts` folder, enables the `__startup.lua` hook, and registers the installed copy in the Action List. If loaded from another location, the original Action List entry and earlier v0.4.x entries are removed.
+On first start, the script copies or overwrites itself in `Scripts/TPAM - Universal Knob` and installs the bundled skins in its `knob_skins` subfolder. It then enables the `__startup.lua` hook and registers the installed script in the Action List. If loaded from another location, the original Action List entry and earlier v0.4.x entries are removed, along with known earlier root-level script and skin files.
 
 If no knob appears, the window reads **Right-click the window and open Settings**. Assign a target to display the knob.
 
@@ -99,6 +99,7 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 ### Appearance tab
 
 - **Window Name:** rename the knob; the name applies on next launch.
+- **Hardware Style:** choose **Classic**, **Studio Black**, **Brushed Aluminum**, or **Vintage Cream**. The hardware skins use bundled images; Classic keeps the original drawn appearance.
 - **Accent Color:** customize the knob colour.
 - **Background Brightness:** adjust the theme-derived background.
 
@@ -112,7 +113,7 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 - **Add Another Knob:** create an independent controller.
 - **Terminate This Knob:** remove the selected knob.
 - **FULL RESET SCRIPT:** clear saved knobs and settings after confirmation.
-- **UNINSTALL:** full reset, remove the startup hook and Action List entries, delete the installed script and clear saved settings.
+- **UNINSTALL:** full reset, remove the startup hook and Action List entries, delete the installed script and skin files and their folders, and clear saved settings.
 
 If another instance is already running, the script displays a notice and stops instead of opening a duplicate. REAPER may show its own ReaScript task-control prompt before the script can display that notice.
 
@@ -144,6 +145,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 The MIT License applies to TPAM - Universal Knob and its accompanying documentation.
 
 ## 10 Release notes
+
+### Version 0.4.5 | 2027-01-01
+
+- Installed the script and skins under `Scripts/TPAM - Universal Knob`, with the images in its `knob_skins` subfolder.
+- Migrated known earlier root-level script and skin files into the new installation layout.
+- Updated uninstall to remove the installed script, bundled skin files and their folders.
+- Aligned all credits lines and added the build date in `Jan-01-2027` format.
+
+### Version 0.4.4 | 2027-01-01
+
+- Added per-knob image-based Studio Black, Brushed Aluminum and Vintage Cream hardware styles, with Classic retained as the default.
+- Smoothed hardware image textures and toned down rim grooves to reduce aliasing when resized.
+- Kept hardware faces uncluttered at small sizes by removing the added scale ticks.
+- Bundled original, generic hardware artwork and updated installation/uninstall to manage its image assets.
 
 ### Version 0.4.3 | 2026-12-31
 

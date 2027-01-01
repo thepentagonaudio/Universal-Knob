@@ -1,4 +1,4 @@
---[[ TPAM Universal Knob v0.4.3 (optimized)
+--[[ TPAM Universal Knob v0.4.5 (optimized)
      Original concept and code: Fernando Matias / The Pentagon Audio Manufacturers
      Requires REAPER and ReaImGui 0.10+
      Maintains extstate section UniversalKnobV90 for existing saved knobs.
@@ -11,6 +11,14 @@ local CFG = {section='UniversalKnobV90',default_name='Universal Knob',body=0x353
   track=0x606873FF,accent=0x42B8EFFF,white=0xFFFFFFFF,body_factor=.34,arc_factor=.43,
   thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,
   drag=200,fine_drag=2000,extra_fine_drag=20000}
+local SKINS={
+  {name='Classic',value='classic'},
+  {name='Studio Black',value='black'},
+  {name='Brushed Aluminum',value='aluminum'},
+  {name='Vintage Cream',value='cream'}
+}
+local valid_skin={}
+for _,skin in ipairs(SKINS) do valid_skin[skin.value]=true end
 local instance_key='instance_running'
 if reaper.GetExtState(CFG.section,instance_key)~='' then
   reaper.MB('TPAM - Universal Knob is already running. Close the existing instance before starting it again.',
@@ -49,19 +57,20 @@ local function background(brightness)
   local function ch(v) return floor(clamp(v*factor,0,255)+.5) end
   return (ch(r)<<24)|(ch(g)<<16)|(ch(b)<<8)|255
 end
--- Trigonometry is computed once rather than 128 sin/cos calls per knob per frame.
+-- Cache arc segment coordinates instead of recomputing them on every frame.
 local points={}
 for i=0,CFG.segments do
   local a=CFG.start_angle+(CFG.end_angle-CFG.start_angle)*i/CFG.segments
   points[i]={cos(a),sin(a)}
 end
-local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index','track_field','open_fx_gui','show_tooltips','accent','brightness','reset_value','reset_valid'}
+local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index','track_field','open_fx_gui','show_tooltips','accent','brightness','skin','reset_value','reset_valid'}
 local knobs,ids={},{}
 local next_id=tonumber(read('next_id','1')) or 1
 local function save_knob(c) for _,f in ipairs(fields) do store(prefix(c.id)..f,c[f]) end end
 local function save_registry() store('ids',table.concat(ids,','));store('next_id',next_id) end
 local function load_knob(id)
   local p=prefix(id);local function g(k,d) return read(p..k,d) end
+  local skin=g('skin','classic')
   local c={id=id,name=clean_name(g('name',id==1 and CFG.default_name or CFG.default_name..' '..id)),
     track_mode=g('track_mode','master'),track_guid=g('track_guid',''),target_kind=g('target_kind','none'),
     fx_guid=g('fx_guid',''),param=tonumber(g('param','0')) or 0,send_category=tonumber(g('send_category','0')) or 0,
@@ -69,6 +78,7 @@ local function load_knob(id)
     open_fx_gui=g('open_fx_gui','false')=='true',
     show_tooltips=g('show_tooltips','true')=='true',
     accent=tonumber(g('accent',tostring(CFG.accent))) or CFG.accent,
+    skin=valid_skin[skin] and skin or 'classic',
     brightness=tonumber(g('brightness','100')) or 100,reset_value=tonumber(g('reset_value','.5')) or .5,
     reset_valid=g('reset_valid','false')=='true',open=true,settings_open=false}
   c.name_edit=c.name;c.title=c.name;c.ctx=ImGui.CreateContext(c.name)
@@ -94,13 +104,22 @@ local function terminate(c)
   for i,id in ipairs(ids) do if id==c.id then table.remove(ids,i);break end end
   save_registry();c.open=false;c.settings_open=false
 end
-local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.4.3.lua'
+local SCRIPT_FILE_NAME='TPAM - Universal Knob v0.4.5.lua'
+local SKIN_FILES={'black.png','aluminum.png','cream.png'}
+local INSTALL_FOLDER='TPAM - Universal Knob'
+local SKIN_FOLDER='knob_skins'
+local LEGACY_SKIN_FOLDER='Universal Knob Skins'
+local PREVIOUS_SCRIPT_VERSIONS={'v0.4.4','v0.4.3','v0.4.2','v0.4.1','v0.4'}
 local STARTUP_FILE_NAME='__startup.lua'
 local START_HEADER='-- Start script: Universal Knob (TPAM)'
 local STARTUP_MARKER='pcall(dofile, [['
 local function folder()
   local r=reaper.GetResourcePath();if not r or r=='' then return nil end
   local sep=package.config:sub(1,1);return r..sep..'Scripts',sep
+end
+local function install_directory()
+  local scripts,sep=folder()
+  return scripts and (scripts..sep..INSTALL_FOLDER) or nil,sep
 end
 local function source_script_context()
   local _,path,section_id=reaper.get_action_context()
@@ -110,7 +129,7 @@ end
 local function script_path()
   local p=source_script_context()
   if p then return p end
-  local f,s=folder();return f and (f..s..SCRIPT_FILE_NAME) or nil
+  local f,s=install_directory();return f and (f..s..SCRIPT_FILE_NAME) or nil
 end
 local function read_file(path)
   local f=io.open(path,'rb');if not f then return nil end
@@ -119,6 +138,71 @@ end
 local function write_file(path,data)
   local f=io.open(path,'wb');if not f then return false end
   local ok=f:write(data);f:close();return ok~=nil
+end
+local function remove_file_if_present(path)
+  local removed,err=os.remove(path)
+  if not removed and read_file(path) then return false,'Cannot delete '..path..': '..tostring(err) end
+  return true,removed==true
+end
+local function remove_directory(path)
+  if os.remove(path) then return true end
+  local quote
+  if package.config:sub(1,1)=='\\' then
+    quote='"'..path..'"'
+  else
+    quote="'"..path:gsub("'", "'\\''").."'"
+  end
+  local command=package.config:sub(1,1)=='\\' and ('rmdir '..quote) or ('rmdir -- '..quote)
+  local ok,reason,code=os.execute(command)
+  if ok==true or ok==0 then return true end
+  return false,'Cannot delete directory '..path..': '..tostring(reason)..' '..tostring(code)
+end
+local function remove_legacy_files(scripts,sep)
+  local errors={}
+  for _,version in ipairs(PREVIOUS_SCRIPT_VERSIONS) do
+    local path=scripts..sep..'TPAM - Universal Knob '..version..'.lua'
+    local ok,err=remove_file_if_present(path)
+    if not ok then errors[#errors+1]=err end
+  end
+  local legacy_skin_dir=scripts..sep..LEGACY_SKIN_FOLDER
+  local removed_any=false
+  for _,filename in ipairs(SKIN_FILES) do
+    local ok,removed_or_err=remove_file_if_present(legacy_skin_dir..sep..filename)
+    if not ok then errors[#errors+1]=removed_or_err end
+    local removed=ok and removed_or_err
+    removed_any=removed_any or removed
+  end
+  if removed_any then
+    local ok,err=remove_directory(legacy_skin_dir)
+    if not ok then errors[#errors+1]=err end
+  end
+  return errors
+end
+local function script_directory(path) return path and path:match('^(.*)[/\\][^/\\]+$') or nil end
+local function ensure_skin_assets()
+  local destination_root,sep=install_directory()
+  local source=script_directory(script_path())
+  if not destination_root or not source then return false,'Cannot determine script asset paths.' end
+  if not reaper.RecursiveCreateDirectory(destination_root,0) then
+    return false,'Cannot create '..destination_root
+  end
+  local destination=destination_root..sep..SKIN_FOLDER
+  if not reaper.RecursiveCreateDirectory(destination,0) then
+    return false,'Cannot create '..destination
+  end
+  local asset_source=source..sep..'knob_skins'
+  if not read_file(asset_source..sep..SKIN_FILES[1]) then
+    asset_source=destination
+  end
+  for _,filename in ipairs(SKIN_FILES) do
+    local data=read_file(asset_source..sep..filename)
+    if not data then return false,'Cannot read knob skin asset '..filename end
+    local installed=destination..sep..filename
+    if asset_source~=destination and read_file(installed)~=data then
+      if not write_file(installed,data) then return false,'Cannot write '..installed end
+    end
+  end
+  return true
 end
 local function strip_hook(data)
   local lines={};local skipping=false
@@ -130,19 +214,27 @@ local function strip_hook(data)
   return table.concat(lines,'\n')
 end
 local function install_copy()
-  local f,s=folder();if not f then return nil,"REAPER resource path unavailable." end
+  local f,s=install_directory();if not f then return nil,"REAPER resource path unavailable." end
   local src=script_path();if not src then return nil,'Cannot determine script path.' end
+  if not reaper.RecursiveCreateDirectory(f,0) then return nil,'Cannot create '..f end
   local dst=f..s..SCRIPT_FILE_NAME;local data=read_file(src)
   if not data then return nil,'Cannot read '..src end
   -- Avoid truncating the source when it is already in the destination folder.
   if src~=dst and not write_file(dst,data) then return nil,'Cannot write '..dst end
+  local assets_ok,assets_err=ensure_skin_assets()
+  if not assets_ok then return nil,assets_err end
   return dst
 end
-local function set_startup_hook(enabled)
+local function set_startup_hook(enabled,installed_path)
   local f,s=folder();if not f then return false,'Resource path unavailable.' end
   local path=f..s..STARTUP_FILE_NAME
   if enabled then
-    local dst,err=install_copy();if not dst then return false,err end
+    local dst=installed_path
+    if not dst then
+      local err
+      dst,err=install_copy()
+      if not dst then return false,err end
+    end
     local existing=strip_hook(read_file(path) or ''):gsub('^\n+','')
     local block='\n'..START_HEADER..'\n'..'pcall(dofile, [['..dst..']])\n\n'
     if not write_file(path,block..existing) then return false,'Cannot write '..path end
@@ -158,12 +250,16 @@ local function startup_hook_installed()
   return data~=nil and data:find(START_HEADER,1,true)~=nil
 end
 local function first_run_setup()
-  if read('first_run_setup_v043','false')=='true' then return end
+  if read('first_run_setup_v045','false')=='true' then
+    local ok,err=ensure_skin_assets()
+    if not ok then reaper.MB(err,'TPAM - Universal Knob',0) end
+    return
+  end
   local source_path,section_id=source_script_context()
   local scripts_folder,sep=folder()
   local dst,err=install_copy()
   if not dst then reaper.MB(err,'TPAM - Universal Knob',0);return end
-  local ok,msg=set_startup_hook(true)
+  local ok,msg=set_startup_hook(true,dst)
   if not ok then reaper.MB(msg,'TPAM - Universal Knob',0);return end
   section_id=tonumber(section_id) or 0
   if section_id<0 then section_id=0 end
@@ -176,35 +272,51 @@ local function first_run_setup()
     reaper.AddRemoveReaScript(false,section_id,source_path,true)
     if section_id~=0 then reaper.AddRemoveReaScript(false,0,source_path,true) end
   end
-  for _,version in ipairs({'v0.4.2','v0.4.1','v0.4'}) do
+  for _,version in ipairs(PREVIOUS_SCRIPT_VERSIONS) do
     local previous_path=scripts_folder..sep..'TPAM - Universal Knob '..version..'.lua'
     if previous_path~=dst then
       reaper.AddRemoveReaScript(false,section_id,previous_path,true)
       if section_id~=0 then reaper.AddRemoveReaScript(false,0,previous_path,true) end
     end
   end
-  store('first_run_setup_v043','true')
+  local cleanup_errors=remove_legacy_files(scripts_folder,sep)
+  store('first_run_setup_v045','true')
+  if #cleanup_errors>0 then reaper.MB(table.concat(cleanup_errors,'\n'),'TPAM - Universal Knob',0) end
 end
 local function full_reset()
+  local ok,msg=set_startup_hook(false)
   for _,id in ipairs(ids) do erase(id) end
   for _,k in ipairs({'ids','next_id','startup_installed'}) do reaper.DeleteExtState(CFG.section,k,true) end
-  local ok,msg=set_startup_hook(false)
   for _,c in ipairs(knobs) do c.open=false;c.settings_open=false end
   return ok,msg
 end
 local function uninstall()
   local hook_ok,hook_err=full_reset()
-  local f,s=folder()
+  local f,s=install_directory()
   if not f then return false,hook_err or 'REAPER resource path unavailable.' end
   local path=f..s..SCRIPT_FILE_NAME
   local _,source_path,section_id=reaper.get_action_context()
   section_id=tonumber(section_id) or 0
   if section_id<0 then section_id=0 end
+  local scripts,sep=folder()
   local paths={path}
   if source_path and source_path~='' and source_path~=path then paths[#paths+1]=source_path end
+  for _,version in ipairs(PREVIOUS_SCRIPT_VERSIONS) do
+    paths[#paths+1]=scripts..sep..'TPAM - Universal Knob '..version..'.lua'
+  end
   for _,action_path in ipairs(paths) do
     reaper.AddRemoveReaScript(false,section_id,action_path,true)
     if section_id~=0 then reaper.AddRemoveReaScript(false,0,action_path,true) end
+  end
+  local skin_dir=f..s..SKIN_FOLDER
+  for _,filename in ipairs(SKIN_FILES) do
+    local skin_path=skin_dir..s..filename
+    local skin_removed,skin_err=os.remove(skin_path)
+    if not skin_removed and read_file(skin_path) then
+      local message='Cannot delete '..skin_path..': '..tostring(skin_err)
+      if not hook_ok then message=message..'\n'..tostring(hook_err) end
+      return false,message
+    end
   end
   local removed,remove_err=os.remove(path)
   if not removed then
@@ -213,7 +325,15 @@ local function uninstall()
     return false,message
   end
   reaper.DeleteExtState(CFG.section,'first_run_setup_v043',true)
-  if not hook_ok then return false,tostring(hook_err) end
+  reaper.DeleteExtState(CFG.section,'first_run_setup_v044',true)
+  reaper.DeleteExtState(CFG.section,'first_run_setup_v045',true)
+  local cleanup_errors=remove_legacy_files(scripts,sep)
+  local skin_dir_removed,skin_dir_err=remove_directory(skin_dir)
+  if not skin_dir_removed then cleanup_errors[#cleanup_errors+1]=skin_dir_err end
+  local install_dir_removed,install_dir_err=remove_directory(f)
+  if not install_dir_removed then cleanup_errors[#cleanup_errors+1]=install_dir_err end
+  if not hook_ok then cleanup_errors[#cleanup_errors+1]=tostring(hook_err) end
+  if #cleanup_errors>0 then return false,table.concat(cleanup_errors,'\n') end
   return true
 end
 local function get_track(c)
@@ -324,10 +444,31 @@ local function geometry(x,y,w,h)
   return {cx=x+w/2,cy=y+h/2+(size*top-size*bottom)/2,size=size,
     radius=size*CFG.body_factor,arc=size*CFG.arc_factor,thickness=max(1,size*CFG.thickness_factor)}
 end
+local skin_images={}
+local function get_skin_image(c)
+  if c.skin=='classic' then return nil end
+  local image=skin_images[c.skin]
+  if not ImGui.ValidatePtr(image,'ImGui_Image*') then
+    local install_dir,sep=install_directory()
+    image=ImGui.CreateImage(install_dir..sep..SKIN_FOLDER..sep..c.skin..'.png')
+    skin_images[c.skin]=image
+  end
+  c.attached_skin_images=c.attached_skin_images or {}
+  if c.attached_skin_images[c.skin]~=image then
+    ImGui.Attach(c.ctx,image)
+    c.attached_skin_images[c.skin]=image
+  end
+  return image
+end
 local function draw_knob(c,g,value,text)
   local ctx=c.ctx;local dl=ImGui.GetWindowDrawList(ctx)
-  ImGui.DrawList_AddCircleFilled(dl,g.cx,g.cy,g.radius,CFG.body,64)
-  ImGui.DrawList_AddCircle(dl,g.cx,g.cy,g.radius,CFG.border,64,max(1,g.size*.012))
+  local image=get_skin_image(c)
+  if image then
+    ImGui.DrawList_AddImage(dl,image,g.cx-g.radius,g.cy-g.radius,g.cx+g.radius,g.cy+g.radius)
+  else
+    ImGui.DrawList_AddCircleFilled(dl,g.cx,g.cy,g.radius,CFG.body,64)
+    ImGui.DrawList_AddCircle(dl,g.cx,g.cy,g.radius,CFG.border,64,max(1,g.size*.012))
+  end
   for i=0,CFG.segments-1 do
     local a,b=points[i],points[i+1]
     ImGui.DrawList_AddLine(dl,g.cx+a[1]*g.arc,g.cy+a[2]*g.arc,
@@ -335,10 +476,12 @@ local function draw_knob(c,g,value,text)
   end
   local angle=CFG.start_angle+value*(CFG.end_angle-CFG.start_angle)
   local dx,dy=cos(angle),sin(angle)
+  local dark_face=c.skin=='cream' or c.skin=='aluminum'
+  local foreground=dark_face and CFG.border or CFG.white
   ImGui.DrawList_AddLine(dl,g.cx+dx*g.radius*.65,g.cy+dy*g.radius*.65,
-    g.cx+dx*g.radius*.92,g.cy+dy*g.radius*.92,CFG.white,max(1,g.size*.025))
+    g.cx+dx*g.radius*.92,g.cy+dy*g.radius*.92,foreground,max(1,g.size*.025))
   local tw,th=ImGui.CalcTextSize(ctx,text)
-  ImGui.DrawList_AddText(dl,g.cx-tw/2,g.cy-th/2,CFG.white,text)
+  ImGui.DrawList_AddText(dl,g.cx-tw/2,g.cy-th/2,foreground,text)
 end
 local function interact(c,g,value,w,h)
   local ctx=c.ctx;local size=max(1,min(g.size,w,h))
@@ -480,6 +623,12 @@ local function settings(c)
       item_tooltip(c,'window_name','Set the title shown on this knob window. The new title applies next launch.')
       if name_finished then c.name=clean_name(c.name_edit);c.name_edit=c.name;save_knob(c) end
       ImGui.TextDisabled(ctx,'Name changes apply next launch.')
+      separator(ctx);ImGui.Text(ctx,'Hardware Style')
+      local selected=1
+      for i,skin in ipairs(SKINS) do if c.skin==skin.value then selected=i;break end end
+      local style=combo(ctx,'##hardware_style',SKINS[selected].name,SKINS,selected)
+      item_tooltip(c,'hardware_style','Choose a generic hardware finish. Image-based styles include Studio Black, Brushed Aluminum and Vintage Cream.')
+      if style~=selected then c.skin=SKINS[style].value;save_knob(c) end
       separator(ctx);ImGui.Text(ctx,'Accent Color')
       if ImGui.Button(ctx,'Pick Color') then
         local accepted,color=reaper.GR_SelectColor(nil,native(c.accent))
@@ -546,14 +695,21 @@ local function settings(c)
   end
   if c.close_settings_frame then c.close_settings_frame=nil;return end
   local x,y=ImGui.GetWindowPos(ctx);local _,h=ImGui.GetWindowSize(ctx)
-  ImGui.SetCursorScreenPos(ctx,x+12,y+h-102)
+  ImGui.SetCursorScreenPos(ctx,x+12,y+h-116)
   ImGui.Separator(ctx)
-  ImGui.SetCursorScreenPos(ctx,x+12,y+h-92)
+  local credit_y=y+h-106
+  local function credit_line(text)
+    ImGui.SetCursorScreenPos(ctx,x+12,credit_y)
+    ImGui.Text(ctx,text)
+    local _,next_y=ImGui.GetCursorScreenPos(ctx)
+    credit_y=next_y
+  end
   ImGui.PushStyleColor(ctx,ImGui.Col_Text,c.accent)
-  ImGui.Text(ctx,'TPAM - Universal Knob v0.4.3')
-  ImGui.Text(ctx,'Vibe coded by Fernando Matias')
-  ImGui.Text(ctx,'The Pentagon Audio Manufacturers')
-  ImGui.Text(ctx,'Always use AI for good :)')
+  credit_line('TPAM - Universal Knob v0.4.5')
+  credit_line('Build date: Jan-01-2027')
+  credit_line('Vibe coded by Fernando Matias')
+  credit_line('The Pentagon Audio Manufacturers')
+  credit_line('Always use AI for good :)')
   ImGui.PopStyleColor(ctx)
 end
 local function main_page(c)
@@ -596,8 +752,8 @@ local function controller_frame(c)
     if ImGui.IsWindowHovered(ctx) and ImGui.IsMouseClicked(ctx,1) and not ImGui.IsAnyItemHovered(ctx) then c.settings_open=true end
     local x,y=ImGui.GetWindowPos(ctx);local w,h=ImGui.GetWindowSize(ctx)
     save_geometry(c,floor(x+.5),floor(y+.5),floor(w+.5),floor(h+.5))
-    ImGui.End(ctx)
   end
+  ImGui.End(ctx)
   c.open=open
   if c.settings_open and c.open then
     ImGui.SetNextWindowSize(ctx,0,500,ImGui.Cond_Always)
@@ -608,8 +764,8 @@ local function controller_frame(c)
       c.tooltip_seen=false
       settings(c)
       if not c.tooltip_seen then c.tooltip_hover=nil end
-      ImGui.End(ctx)
     end
+    ImGui.End(ctx)
     if settings_open==false then c.settings_open=false end
   end
   ImGui.PopStyleColor(ctx)
