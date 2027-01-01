@@ -444,20 +444,57 @@ local function item_tooltip(c,key,text)
     ImGui.EndTooltip(c.ctx)
   end
 end
+local routing_window_states={}
+local function routing_window_key(track)
+  return track==reaper.GetMasterTrack(0) and 'master' or track_guid(track)
+end
+local function routing_window_open(track)
+  local list_windows=reaper.JS_Window_ListAllTop
+  local handle_from_address=reaper.JS_Window_HandleFromAddress
+  local get_title=reaper.JS_Window_GetTitle
+  local is_visible=reaper.JS_Window_IsVisible
+  if list_windows and handle_from_address and get_title and is_visible then
+    local _,windows=list_windows()
+    local master=track==reaper.GetMasterTrack(0)
+    local expected
+    if master then
+      expected=reaper.JS_Localize and reaper.JS_Localize('Routing for master track','routdlg') or
+        'Routing for master track'
+    else
+      local prefix=reaper.JS_Localize and reaper.JS_Localize('Routing for track','routdlg') or
+        'Routing for track'
+      local number=floor(reaper.GetMediaTrackInfo_Value(track,'IP_TRACKNUMBER'))
+      expected=prefix..' '..number..':'
+    end
+    for address in (windows or ''):gmatch('[^,]+') do
+      local window=handle_from_address(address)
+      if window and is_visible(window) then
+        local title=get_title(window) or ''
+        if (master and title==expected) or
+          (not master and title:sub(1,#expected)==expected) then return true end
+      end
+    end
+    return false
+  end
+  return routing_window_states[routing_window_key(track)]==true
+end
 local function toggle_routing_window(track)
+  local key=routing_window_key(track)
+  local was_open=routing_window_open(track)
   if track==reaper.GetMasterTrack(0) then
     reaper.Main_OnCommand(42235,0)
-    return
+  else
+    local selected={}
+    for i=0,reaper.CountSelectedTracks(0)-1 do
+      selected[#selected+1]=reaper.GetSelectedTrack(0,i)
+    end
+    reaper.SetOnlyTrackSelected(track)
+    reaper.Main_OnCommand(40914,0)
+    reaper.Main_OnCommand(40293,0)
+    reaper.SetTrackSelected(track,false)
+    for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
   end
-  local selected={}
-  for i=0,reaper.CountSelectedTracks(0)-1 do
-    selected[#selected+1]=reaper.GetSelectedTrack(0,i)
-  end
-  reaper.SetOnlyTrackSelected(track)
-  reaper.Main_OnCommand(40914,0)
-  reaper.Main_OnCommand(40293,0)
-  reaper.SetTrackSelected(track,false)
-  for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
+  routing_window_states[key]=not was_open
 end
 local function separator(ctx) ImGui.Spacing(ctx);ImGui.Separator(ctx);ImGui.Spacing(ctx) end
 local function geometry(x,y,w,h)
@@ -629,8 +666,7 @@ local function settings(c)
         button_label=open and 'Close' or 'Open'
         button_tooltip=open and 'Close the selected plugin GUI.' or 'Open the selected plugin GUI.'
       elseif selected_target then
-        local command=selected_target.track==reaper.GetMasterTrack(0) and 42235 or 40293
-        local open=reaper.GetToggleCommandStateEx(0,command)==1
+        local open=routing_window_open(selected_target.track)
         button_label=open and 'Close' or 'Open'
         button_tooltip=open and 'Close the selected track routing window.' or 'Open the selected track routing window.'
       else
