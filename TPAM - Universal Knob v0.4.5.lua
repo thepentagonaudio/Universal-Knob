@@ -444,7 +444,7 @@ local function item_tooltip(c,key,text)
     ImGui.EndTooltip(c.ctx)
   end
 end
-local function toggle_routing_window(track)
+local function open_routing_window(track)
   if track==reaper.GetMasterTrack(0) then
     reaper.Main_OnCommand(42235,0)
   else
@@ -622,21 +622,23 @@ local function settings(c)
       end
       ImGui.Spacing(ctx)
       local selected_target=resolve(c)
-      local button_tooltip='Open or close the window for this knob target.'
+      local button_label='GUI'
+      local button_tooltip='Open or close the selected plugin GUI.'
       if selected_target and selected_target.kind=='fx' then
         button_tooltip='Open or close the selected plugin GUI.'
       elseif selected_target then
-        button_tooltip='Open or close the selected track routing window.'
+        button_label='Routing'
+        button_tooltip='Show the selected track routing window. Click outside it to close.'
       else
         button_tooltip='Choose a valid target to open or close its window.'
       end
       ImGui.BeginDisabled(ctx,not selected_target)
-      if ImGui.Button(ctx,'GUI') and selected_target then
+      if ImGui.Button(ctx,button_label) and selected_target then
         if selected_target.kind=='fx' then
           local open=reaper.TrackFX_GetOpen(selected_target.track,selected_target.fx)
           reaper.TrackFX_Show(selected_target.track,selected_target.fx,open and 2 or 3)
         else
-          toggle_routing_window(selected_target.track)
+          open_routing_window(selected_target.track)
         end
       end
       ImGui.EndDisabled(ctx)
@@ -775,8 +777,6 @@ local function main_page(c)
   if right_clicked and t.kind=='fx' then
     local plugin_open=reaper.TrackFX_GetOpen(t.track,t.fx)
     reaper.TrackFX_Show(t.track,t.fx,plugin_open and 2 or 3)
-  elseif right_clicked and (t.kind=='track' or t.kind=='send') then
-    toggle_routing_window(t.track)
   end
   draw_knob(c,g,changed and target_value(t) or value,display(t))
 end

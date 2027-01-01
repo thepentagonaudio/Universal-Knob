@@ -83,7 +83,6 @@ Selecting Monitoring FX exposes monitoring plugin parameters; it does not create
 - Mouse wheel: incremental adjustment.
 - Double-click: restore the value captured in Settings.
 - Right-click the knob while it controls a plugin parameter: toggle that plugin's floating GUI.
-- Right-click the knob while it controls track volume/pan or a send/hardware output: toggle that track's routing and I/O window.
 - Right-click the window background: open Settings.
 
 Modifier changes do not jump the knob value; they affect subsequent pointer movement while dragging.
@@ -94,7 +93,8 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 
 - **Capture Current Value:** set the double-click restore value.
 - **Reset This Knob:** disconnect the target and restore the default accent.
-- **GUI:** open or close the selected plugin GUI or track routing window.
+- **GUI:** open or close the selected plugin GUI.
+- **Routing:** show the selected track's routing and I/O window. Click outside the window to close it.
 - **Auto open plugin when selected:** open the plugin GUI automatically when selecting a plugin.
 
 ### Appearance tab
