@@ -752,8 +752,8 @@ local function controller_frame(c)
     if ImGui.IsWindowHovered(ctx) and ImGui.IsMouseClicked(ctx,1) and not ImGui.IsAnyItemHovered(ctx) then c.settings_open=true end
     local x,y=ImGui.GetWindowPos(ctx);local w,h=ImGui.GetWindowSize(ctx)
     save_geometry(c,floor(x+.5),floor(y+.5),floor(w+.5),floor(h+.5))
+    ImGui.End(ctx)
   end
-  ImGui.End(ctx)
   c.open=open
   if c.settings_open and c.open then
     ImGui.SetNextWindowSize(ctx,0,500,ImGui.Cond_Always)
@@ -764,8 +764,8 @@ local function controller_frame(c)
       c.tooltip_seen=false
       settings(c)
       if not c.tooltip_seen then c.tooltip_hover=nil end
+      ImGui.End(ctx)
     end
-    ImGui.End(ctx)
     if settings_open==false then c.settings_open=false end
   end
   ImGui.PopStyleColor(ctx)

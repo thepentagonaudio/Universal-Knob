@@ -8,6 +8,7 @@
 - Migrated known earlier root-level script and skin files into the new installation layout.
 - Updated uninstall to remove the installed script, bundled skin files and their folders.
 - Aligned all credits lines and added the build date in `Jan-01-2027` format.
+- Fixed an ImGui window-stack error when docked knob windows are moved.
 
 ### Download
 
