@@ -9,7 +9,7 @@ local ImGui = require 'imgui' '0.10'
 local PI, sin, cos, abs, floor, min, max = math.pi, math.sin, math.cos, math.abs, math.floor, math.min, math.max
 local CFG = {section='UniversalKnobV90',default_name='Universal Knob',body=0x353A42FF,border=0x16191EFF,
   track=0x606873FF,accent=0x42B8EFFF,white=0xFFFFFFFF,body_factor=.34,arc_factor=.43,
-  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,
+  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,settings_height=620,
   drag=200,fine_drag=2000,extra_fine_drag=20000}
 local SKINS={
   {name='Classic',value='classic'},
@@ -538,7 +538,6 @@ local function interact(c,g,value,w,h)
 end
 local function settings(c)
   local ctx=c.ctx;ImGui.Text(ctx,'Universal Knob Settings');separator(ctx)
-  local target_content_bottom
   if ImGui.BeginTabBar(ctx,'##settings_tabs') then
     if ImGui.BeginTabItem(ctx,'Target') then
       ImGui.Text(ctx,'Track / Bus')
@@ -651,8 +650,6 @@ local function settings(c)
       separator(ctx)
       if ImGui.Button(ctx,'Reset This Knob') then disconnect(c) end
       item_tooltip(c,'reset_knob','Disconnect this knob from its current target and restore its default settings.')
-      local _,content_bottom=ImGui.GetCursorScreenPos(ctx)
-      target_content_bottom=content_bottom
       ImGui.EndTabItem(ctx)
     end
     if ImGui.BeginTabItem(ctx,'Appearance') then
@@ -735,13 +732,6 @@ local function settings(c)
   end
   if c.close_settings_frame then c.close_settings_frame=nil;return end
   local x,y=ImGui.GetWindowPos(ctx)
-  if target_content_bottom then
-    local required_height=max(500,target_content_bottom-y+128)
-    if required_height>(c.settings_height or 500) then
-      c.settings_height=required_height
-      ImGui.SetWindowSize(ctx,0,c.settings_height,ImGui.Cond_Always)
-    end
-  end
   local _,h=ImGui.GetWindowSize(ctx)
   ImGui.SetCursorScreenPos(ctx,x+12,y+h-116)
   ImGui.Separator(ctx)
@@ -806,7 +796,7 @@ local function controller_frame(c)
   end
   c.open=open
   if c.settings_open and c.open then
-    ImGui.SetNextWindowSize(ctx,0,c.settings_height or 500,ImGui.Cond_Always)
+    ImGui.SetNextWindowSize(ctx,0,CFG.settings_height,ImGui.Cond_Always)
     local sf=ImGui.WindowFlags_NoDocking|ImGui.WindowFlags_NoCollapse|ImGui.WindowFlags_NoResize|
       ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse
     local shown,settings_open=ImGui.Begin(ctx,'Settings - '..c.name..'###UniversalKnobSettings_'..c.id,true,sf)
