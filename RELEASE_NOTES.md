@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Highlights
+
+- Right-click a knob controlling a plugin parameter to toggle that plugin's floating GUI.
+
 ## v0.4.5 — 2027-01-01
 
 ### Highlights

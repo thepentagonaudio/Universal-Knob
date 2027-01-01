@@ -500,8 +500,9 @@ local function interact(c,g,value,w,h)
     ((mods&ImGui.Mod_Ctrl)~=0 and CFG.fine_drag or CFG.drag)
   local v=value
   if hovered and ImGui.IsMouseDoubleClicked(ctx,0) and c.reset_valid then
-    c.drag_y=nil;c.drag_value=nil;return true,clamp(c.reset_value,0,1)
+    c.drag_y=nil;c.drag_value=nil;return true,clamp(c.reset_value,0,1),false
   end
+  local right_clicked=hovered and ImGui.IsMouseClicked(ctx,1)
   if active then
     local _,my=ImGui.GetMousePos(ctx)
     if c.drag_y==nil then c.drag_y=my;c.drag_value=value end
@@ -510,7 +511,7 @@ local function interact(c,g,value,w,h)
     v=c.drag_value
   else c.drag_y=nil;c.drag_value=nil end
   if hovered then local wheel=ImGui.GetMouseWheel(ctx);if wheel~=0 then v=clamp(v+wheel*CFG.wheel,0,1) end end
-  return abs(v-value)>0.000001,v
+  return abs(v-value)>0.000001,v,right_clicked
 end
 local function settings(c)
   local ctx=c.ctx;ImGui.Text(ctx,'Universal Knob Settings');separator(ctx)
@@ -728,8 +729,12 @@ local function main_page(c)
     return
   end
   local value=target_value(t);local g=geometry(x,y,w,h)
-  local changed,new_value=interact(c,g,value,w,h)
+  local changed,new_value,right_clicked=interact(c,g,value,w,h)
   if changed then set_value(t,new_value) end
+  if right_clicked and t.kind=='fx' then
+    local plugin_open=reaper.TrackFX_GetOpen(t.track,t.fx)
+    reaper.TrackFX_Show(t.track,t.fx,plugin_open and 2 or 3)
+  end
   draw_knob(c,g,changed and target_value(t) or value,display(t))
 end
 local function save_geometry(c,x,y,w,h)

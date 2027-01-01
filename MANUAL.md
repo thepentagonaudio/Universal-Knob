@@ -82,6 +82,7 @@ Selecting Monitoring FX exposes monitoring plugin parameters; it does not create
 - Shift + drag: extra-fine adjustment (10 times finer than Ctrl, 100 times finer than normal). Shift takes precedence if both Ctrl and Shift are held.
 - Mouse wheel: incremental adjustment.
 - Double-click: restore the value captured in Settings.
+- Right-click the knob while it controls a plugin parameter: toggle that plugin's floating GUI.
 - Right-click the window background: open Settings.
 
 Modifier changes do not jump the knob value; they affect subsequent pointer movement while dragging.
