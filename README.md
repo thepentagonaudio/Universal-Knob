@@ -13,7 +13,7 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 - Use the mouse wheel for incremental adjustment.
 - Double-click to restore the value captured in Settings.
 - In Settings, enable **Auto open plugin when selected** to open a plugin's floating GUI whenever you select it from the plugin dropdown. The option is saved per knob.
-- Use the **Open** / **Close** button in Settings to show or hide the selected plugin GUI.
+- Use the **Open** / **Close** button in Settings to show or hide the selected plugin GUI or track routing window.
 - Settings tooltips are on by default; keep the pointer still over a setting for one second to see its description. Toggle **Show tooltips** to turn them off.
 - Settings are organized into **Target**, **Appearance**, **Behavior**, and **Manage** tabs.
 - In **Manage**, **Add Another Knob** creates a separate controller, opens its Settings page, and positions it near the current knob.

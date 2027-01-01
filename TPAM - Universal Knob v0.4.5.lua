@@ -444,6 +444,21 @@ local function item_tooltip(c,key,text)
     ImGui.EndTooltip(c.ctx)
   end
 end
+local function toggle_routing_window(track)
+  if track==reaper.GetMasterTrack(0) then
+    reaper.Main_OnCommand(42235,0)
+    return
+  end
+  local selected={}
+  for i=0,reaper.CountSelectedTracks(0)-1 do
+    selected[#selected+1]=reaper.GetSelectedTrack(0,i)
+  end
+  reaper.SetOnlyTrackSelected(track)
+  reaper.Main_OnCommand(40914,0)
+  reaper.Main_OnCommand(40293,0)
+  reaper.SetTrackSelected(track,false)
+  for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
+end
 local function separator(ctx) ImGui.Spacing(ctx);ImGui.Separator(ctx);ImGui.Spacing(ctx) end
 local function geometry(x,y,w,h)
   local top=CFG.arc_factor+CFG.thickness_factor/2;local bottom=CFG.body_factor
@@ -561,15 +576,6 @@ local function settings(c)
             end
           end
         else ImGui.TextDisabled(ctx,'No FX available.') end
-        local selected_fx=resolve(c)
-        if selected_fx then
-          local plugin_open=reaper.TrackFX_GetOpen(selected_fx.track,selected_fx.fx)
-          local button_label=plugin_open and 'Close' or 'Open'
-          if ImGui.Button(ctx,button_label) then
-            reaper.TrackFX_Show(selected_fx.track,selected_fx.fx,plugin_open and 2 or 3)
-          end
-          item_tooltip(c,'open_plugin',plugin_open and 'Close the selected plugin GUI.' or 'Open the selected plugin GUI.')
-        end
         ImGui.Spacing(ctx);ImGui.Text(ctx,'Parameter')
         local target=resolve(c)
         if target then
@@ -612,6 +618,32 @@ local function settings(c)
         item_tooltip(c,'track_parameter','Choose whether this knob controls volume or pan.')
         if pick~=selected then c.track_field=params[pick].value;c.reset_valid=false;save_knob(c) end
       end
+      ImGui.Spacing(ctx)
+      local selected_target=resolve(c)
+      local button_label='Open'
+      local button_tooltip='Open the window for this knob target.'
+      if selected_target and selected_target.kind=='fx' then
+        local open=reaper.TrackFX_GetOpen(selected_target.track,selected_target.fx)
+        button_label=open and 'Close' or 'Open'
+        button_tooltip=open and 'Close the selected plugin GUI.' or 'Open the selected plugin GUI.'
+      elseif selected_target then
+        local command=selected_target.track==reaper.GetMasterTrack(0) and 42235 or 40293
+        local open=reaper.GetToggleCommandStateEx(0,command)==1
+        button_label=open and 'Close' or 'Open'
+        button_tooltip=open and 'Close the selected track routing window.' or 'Open the selected track routing window.'
+      else
+        button_tooltip='Choose a valid target to open or close its window.'
+      end
+      ImGui.BeginDisabled(ctx,not selected_target)
+      if ImGui.Button(ctx,button_label) and selected_target then
+        if selected_target.kind=='fx' then
+          reaper.TrackFX_Show(selected_target.track,selected_target.fx,button_label=='Close' and 2 or 3)
+        else
+          toggle_routing_window(selected_target.track)
+        end
+      end
+      ImGui.EndDisabled(ctx)
+      item_tooltip(c,'open_target',button_tooltip)
       ImGui.Spacing(ctx)
       if ImGui.Button(ctx,'Capture Current Value') then
         local target=resolve(c);if target then c.reset_value=target_value(target);c.reset_valid=true;save_knob(c) end
@@ -719,21 +751,6 @@ local function settings(c)
   credit_line('The Pentagon Audio Manufacturers')
   credit_line('Always use AI for good :)')
   ImGui.PopStyleColor(ctx)
-end
-local function toggle_routing_window(track)
-  if track==reaper.GetMasterTrack(0) then
-    reaper.Main_OnCommand(42235,0)
-    return
-  end
-  local selected={}
-  for i=0,reaper.CountSelectedTracks(0)-1 do
-    selected[#selected+1]=reaper.GetSelectedTrack(0,i)
-  end
-  reaper.SetOnlyTrackSelected(track)
-  reaper.Main_OnCommand(40914,0)
-  reaper.Main_OnCommand(40293,0)
-  reaper.SetTrackSelected(track,false)
-  for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
 end
 local function main_page(c)
   local ctx=c.ctx;local x,y=ImGui.GetCursorScreenPos(ctx);local w,h=ImGui.GetContentRegionAvail(ctx)
