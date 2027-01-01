@@ -16,6 +16,7 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 - Use the **Open Plugin** / **Close Plugin** button in Settings to show or hide the selected plugin GUI.
 - Settings tooltips are on by default; keep the pointer still over a setting for one second to see its description. Toggle **Show tooltips** to turn them off.
 - Settings are organized into **Target**, **Appearance**, **Behavior**, and **Manage** tabs.
+- In **Manage**, **Add Another Knob** creates a separate controller, opens its Settings page, and positions it near the current knob.
 - Appearance includes image-based **Studio Black**, **Brushed Aluminum**, and **Vintage Cream** hardware styles, plus the original **Classic** drawing.
 - The Settings window has a fixed height sized for the full Target tab, auto-fits its width, and keeps credits anchored at the bottom.
 - Running the script again while an instance is open displays a notice instead of opening a duplicate.
