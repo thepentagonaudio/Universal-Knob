@@ -7,6 +7,7 @@
 - Right-click a knob controlling a plugin parameter to toggle that plugin's floating GUI.
 - Use the **Routing** button in Settings or right-click the knob to show the selected track's routing window; clicking outside closes it.
 - Resolve saved sends by routing identity rather than list position, and require reselection if the original send is missing or ambiguous.
+- Fix the Settings window at 250 × 600 px across tabs.
 
 ## v0.4.5 — 2027-01-01
 

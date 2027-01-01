@@ -10,7 +10,8 @@ local PI, sin, cos, abs, floor, min, max = math.pi, math.sin, math.cos, math.abs
 local SEND_RETRY_INTERVAL=.5
 local CFG = {section='UniversalKnobV90',default_name='Universal Knob',body=0x353A42FF,border=0x16191EFF,
   track=0x606873FF,accent=0x42B8EFFF,white=0xFFFFFFFF,body_factor=.34,arc_factor=.43,
-  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,settings_height=620,
+  thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,
+  settings_width=250,settings_height=600,
   drag=200,fine_drag=2000,extra_fine_drag=20000}
 local SKINS={
   {name='Classic',value='classic'},
@@ -866,7 +867,7 @@ local function controller_frame(c)
   end
   c.open=open
   if c.settings_open and c.open then
-    ImGui.SetNextWindowSize(ctx,0,CFG.settings_height,ImGui.Cond_Always)
+    ImGui.SetNextWindowSize(ctx,CFG.settings_width,CFG.settings_height,ImGui.Cond_Always)
     local sf=ImGui.WindowFlags_NoDocking|ImGui.WindowFlags_NoCollapse|ImGui.WindowFlags_NoResize|
       ImGui.WindowFlags_NoScrollbar|ImGui.WindowFlags_NoScrollWithMouse
     local shown,settings_open=ImGui.Begin(ctx,'Settings - '..c.name..'###UniversalKnobSettings_'..c.id,true,sf)
