@@ -121,7 +121,7 @@ If another instance is already running, the script displays a notice and stops i
 
 ## 7 Windows and startup
 
-Each knob can float or dock, with window geometry saved for later sessions. The Settings window expands only as needed for Target controls and auto-fits its width; credits remain fixed at the bottom.
+Each knob can float or dock, with window geometry saved for later sessions. The Settings window expands to fit the tallest Target layout (plugin parameters), then keeps that height across tabs and reopenings; credits remain fixed at the bottom.
 
 Enable **Run on REAPER startup** to add a hook to `__startup.lua`; untick it to remove the hook. Back up any existing startup customizations.
 

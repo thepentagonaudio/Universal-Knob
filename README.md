@@ -18,7 +18,7 @@ A compact, theme-aware controller for REAPER. Use it to adjust listening level i
 - Settings are organized into **Target**, **Appearance**, **Behavior**, and **Manage** tabs.
 - In **Manage**, **Add Another Knob** creates a separate controller, opens its Settings page, and positions it near the current knob.
 - Appearance includes image-based **Studio Black**, **Brushed Aluminum**, and **Vintage Cream** hardware styles, plus the original **Classic** drawing.
-- The Settings window expands only as needed for Target controls, auto-fits its width, and keeps credits anchored at the bottom.
+- The Settings window expands to fit the tallest Target layout (plugin parameters), then keeps that height across tabs and reopenings; credits stay anchored at the bottom.
 - Running the script again while an instance is open displays a notice instead of opening a duplicate.
 - Right-click the window background to open Settings.
 

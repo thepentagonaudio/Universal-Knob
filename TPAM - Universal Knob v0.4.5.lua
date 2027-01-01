@@ -538,10 +538,9 @@ local function interact(c,g,value,w,h)
 end
 local function settings(c)
   local ctx=c.ctx;ImGui.Text(ctx,'Universal Knob Settings');separator(ctx)
-  local target_tab_open,target_content_bottom=false,nil
+  local target_content_bottom
   if ImGui.BeginTabBar(ctx,'##settings_tabs') then
     if ImGui.BeginTabItem(ctx,'Target') then
-      target_tab_open=true
       ImGui.Text(ctx,'Track / Bus')
       local tracks={{name='Monitoring FX',mode='monitor'},{name='Master Bus',mode='master'}}
       for i=0,reaper.CountTracks(0)-1 do
@@ -736,7 +735,7 @@ local function settings(c)
   end
   if c.close_settings_frame then c.close_settings_frame=nil;return end
   local x,y=ImGui.GetWindowPos(ctx)
-  if target_tab_open and target_content_bottom then
+  if target_content_bottom then
     local required_height=max(500,target_content_bottom-y+128)
     if required_height>(c.settings_height or 500) then
       c.settings_height=required_height
@@ -817,7 +816,7 @@ local function controller_frame(c)
       if not c.tooltip_seen then c.tooltip_hover=nil end
       ImGui.End(ctx)
     end
-    if settings_open==false then c.settings_open=false;c.settings_height=nil end
+    if settings_open==false then c.settings_open=false end
   end
   ImGui.PopStyleColor(ctx)
   flush_geometry(c,false)
