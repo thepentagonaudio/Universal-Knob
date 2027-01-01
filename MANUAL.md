@@ -94,8 +94,7 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 
 - **Capture Current Value:** set the double-click restore value.
 - **Reset This Knob:** disconnect the target and restore the default accent.
-- **Open Plugin:** open the selected plugin GUI.
-- **Close Plugin:** close the selected plugin GUI. This button reflects whether the floating GUI is currently open.
+- **Open / Close:** open or close the selected plugin GUI. The button label reflects whether the floating GUI is currently open.
 - **Auto open plugin when selected:** open the plugin GUI automatically when selecting a plugin.
 
 ### Appearance tab

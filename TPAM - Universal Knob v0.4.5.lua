@@ -564,7 +564,7 @@ local function settings(c)
         local selected_fx=resolve(c)
         if selected_fx then
           local plugin_open=reaper.TrackFX_GetOpen(selected_fx.track,selected_fx.fx)
-          local button_label=plugin_open and 'Close Plugin' or 'Open Plugin'
+          local button_label=plugin_open and 'Close' or 'Open'
           if ImGui.Button(ctx,button_label) then
             reaper.TrackFX_Show(selected_fx.track,selected_fx.fx,plugin_open and 2 or 3)
           end
