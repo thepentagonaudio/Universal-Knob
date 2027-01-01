@@ -83,6 +83,7 @@ Selecting Monitoring FX exposes monitoring plugin parameters; it does not create
 - Mouse wheel: incremental adjustment.
 - Double-click: restore the value captured in Settings.
 - Right-click the knob while it controls a plugin parameter: toggle that plugin's floating GUI.
+- Right-click the knob while it controls track volume/pan or a send/hardware output: toggle that track's routing and I/O window.
 - Right-click the window background: open Settings.
 
 Modifier changes do not jump the knob value; they affect subsequent pointer movement while dragging.

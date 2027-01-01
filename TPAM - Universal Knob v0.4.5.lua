@@ -720,6 +720,21 @@ local function settings(c)
   credit_line('Always use AI for good :)')
   ImGui.PopStyleColor(ctx)
 end
+local function toggle_routing_window(track)
+  if track==reaper.GetMasterTrack(0) then
+    reaper.Main_OnCommand(42235,0)
+    return
+  end
+  local selected={}
+  for i=0,reaper.CountSelectedTracks(0)-1 do
+    selected[#selected+1]=reaper.GetSelectedTrack(0,i)
+  end
+  reaper.SetOnlyTrackSelected(track)
+  reaper.Main_OnCommand(40914,0)
+  reaper.Main_OnCommand(40293,0)
+  reaper.SetTrackSelected(track,false)
+  for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
+end
 local function main_page(c)
   local ctx=c.ctx;local x,y=ImGui.GetCursorScreenPos(ctx);local w,h=ImGui.GetContentRegionAvail(ctx)
   local t=resolve(c)
@@ -734,6 +749,8 @@ local function main_page(c)
   if right_clicked and t.kind=='fx' then
     local plugin_open=reaper.TrackFX_GetOpen(t.track,t.fx)
     reaper.TrackFX_Show(t.track,t.fx,plugin_open and 2 or 3)
+  elseif right_clicked and (t.kind=='track' or t.kind=='send') then
+    toggle_routing_window(t.track)
   end
   draw_knob(c,g,changed and target_value(t) or value,display(t))
 end

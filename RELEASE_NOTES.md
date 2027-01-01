@@ -5,6 +5,7 @@
 ### Highlights
 
 - Right-click a knob controlling a plugin parameter to toggle that plugin's floating GUI.
+- Right-click a knob controlling track volume/pan or a send/hardware output to toggle that track's routing and I/O window.
 
 ## v0.4.5 — 2027-01-01
 
