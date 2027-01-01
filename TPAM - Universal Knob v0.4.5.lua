@@ -445,10 +445,17 @@ local function item_tooltip(c,key,text)
   end
 end
 local routing_window_states={}
+local routing_window_check_interval=.5
 local function routing_window_key(track)
   return track==reaper.GetMasterTrack(0) and 'master' or track_guid(track)
 end
-local function routing_window_open(track)
+local function routing_window_open(track,force_check)
+  local key=routing_window_key(track)
+  local state=routing_window_states[key]
+  local now=reaper.time_precise()
+  if state and not force_check and now-state.checked_at<routing_window_check_interval then
+    return state.open
+  end
   local find_window=reaper.JS_Window_Find
   local is_visible=reaper.JS_Window_IsVisible
   local get_title=reaper.JS_Window_GetTitle
@@ -465,16 +472,20 @@ local function routing_window_open(track)
       expected=prefix..' '..number..':'
     end
     local window=find_window(expected,false)
-    if not window or not is_visible(window) then return false end
-    local title=get_title(window) or ''
-    return (master and title==expected) or
-      (not master and title:sub(1,#expected)==expected)
+    local open=false
+    if window and is_visible(window) then
+      local title=get_title(window) or ''
+      open=(master and title==expected) or
+        (not master and title:sub(1,#expected)==expected)
+    end
+    routing_window_states[key]={open=open,checked_at=now}
+    return open
   end
-  return routing_window_states[routing_window_key(track)]==true
+  return state and state.open or false
 end
 local function toggle_routing_window(track)
   local key=routing_window_key(track)
-  local was_open=routing_window_open(track)
+  local was_open=routing_window_open(track,true)
   if track==reaper.GetMasterTrack(0) then
     reaper.Main_OnCommand(42235,0)
   else
@@ -488,7 +499,7 @@ local function toggle_routing_window(track)
     reaper.SetTrackSelected(track,false)
     for _,selected_track in ipairs(selected) do reaper.SetTrackSelected(selected_track,true) end
   end
-  routing_window_states[key]=not was_open
+  routing_window_states[key]={open=not was_open,checked_at=reaper.time_precise()}
 end
 local function separator(ctx) ImGui.Spacing(ctx);ImGui.Separator(ctx);ImGui.Spacing(ctx) end
 local function geometry(x,y,w,h)
