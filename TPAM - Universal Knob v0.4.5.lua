@@ -444,10 +444,6 @@ local function item_tooltip(c,key,text)
     ImGui.EndTooltip(c.ctx)
   end
 end
-local function routing_window_open(track)
-  local command=track==reaper.GetMasterTrack(0) and 42235 or 40293
-  return reaper.GetToggleCommandStateEx(0,command)==1
-end
 local function toggle_routing_window(track)
   if track==reaper.GetMasterTrack(0) then
     reaper.Main_OnCommand(42235,0)
@@ -626,23 +622,19 @@ local function settings(c)
       end
       ImGui.Spacing(ctx)
       local selected_target=resolve(c)
-      local button_label='Open'
-      local button_tooltip='Open the window for this knob target.'
+      local button_tooltip='Open or close the window for this knob target.'
       if selected_target and selected_target.kind=='fx' then
-        local open=reaper.TrackFX_GetOpen(selected_target.track,selected_target.fx)
-        button_label=open and 'Close' or 'Open'
-        button_tooltip=open and 'Close the selected plugin GUI.' or 'Open the selected plugin GUI.'
+        button_tooltip='Open or close the selected plugin GUI.'
       elseif selected_target then
-        local open=routing_window_open(selected_target.track)
-        button_label=open and 'Close' or 'Open'
-        button_tooltip=open and 'Close the selected track routing window.' or 'Open the selected track routing window.'
+        button_tooltip='Open or close the selected track routing window.'
       else
         button_tooltip='Choose a valid target to open or close its window.'
       end
       ImGui.BeginDisabled(ctx,not selected_target)
-      if ImGui.Button(ctx,button_label) and selected_target then
+      if ImGui.Button(ctx,'GUI') and selected_target then
         if selected_target.kind=='fx' then
-          reaper.TrackFX_Show(selected_target.track,selected_target.fx,button_label=='Close' and 2 or 3)
+          local open=reaper.TrackFX_GetOpen(selected_target.track,selected_target.fx)
+          reaper.TrackFX_Show(selected_target.track,selected_target.fx,open and 2 or 3)
         else
           toggle_routing_window(selected_target.track)
         end
