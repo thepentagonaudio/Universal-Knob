@@ -7,6 +7,7 @@ if not reaper.ImGui_GetBuiltinPath then reaper.MB('Install ReaImGui first.', 'TP
 package.path = reaper.ImGui_GetBuiltinPath() .. '/?.lua;' .. package.path
 local ImGui = require 'imgui' '0.10'
 local PI, sin, cos, abs, floor, min, max = math.pi, math.sin, math.cos, math.abs, math.floor, math.min, math.max
+local SEND_RETRY_INTERVAL=.5
 local CFG = {section='UniversalKnobV90',default_name='Universal Knob',body=0x353A42FF,border=0x16191EFF,
   track=0x606873FF,accent=0x42B8EFFF,white=0xFFFFFFFF,body_factor=.34,arc_factor=.43,
   thickness_factor=.025,segments=64,start_angle=PI*.75,end_angle=PI*2.25,wheel=.01,settings_height=620,
@@ -63,7 +64,9 @@ for i=0,CFG.segments do
   local a=CFG.start_angle+(CFG.end_angle-CFG.start_angle)*i/CFG.segments
   points[i]={cos(a),sin(a)}
 end
-local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index','track_field','open_fx_gui','show_tooltips','accent','brightness','skin','reset_value','reset_valid'}
+local fields={'name','track_mode','track_guid','target_kind','fx_guid','param','send_category','send_index',
+  'send_identity_valid','send_dest_guid','send_src_chan','send_dst_chan','send_mode','send_midi_flags',
+  'track_field','open_fx_gui','show_tooltips','accent','brightness','skin','reset_value','reset_valid'}
 local knobs,ids={},{}
 local next_id=tonumber(read('next_id','1')) or 1
 local function save_knob(c) for _,f in ipairs(fields) do store(prefix(c.id)..f,c[f]) end end
@@ -75,6 +78,9 @@ local function load_knob(id)
     track_mode=g('track_mode','master'),track_guid=g('track_guid',''),target_kind=g('target_kind','none'),
     fx_guid=g('fx_guid',''),param=tonumber(g('param','0')) or 0,send_category=tonumber(g('send_category','0')) or 0,
     send_index=tonumber(g('send_index','0')) or 0,track_field=g('track_field','volume'),
+    send_identity_valid=g('send_identity_valid','false')=='true',send_dest_guid=g('send_dest_guid',''),
+    send_src_chan=g('send_src_chan',''),send_dst_chan=g('send_dst_chan',''),
+    send_mode=g('send_mode',''),send_midi_flags=g('send_midi_flags',''),
     open_fx_gui=g('open_fx_gui','false')=='true',
     show_tooltips=g('show_tooltips','true')=='true',
     accent=tonumber(g('accent',tostring(CFG.accent))) or CFG.accent,
@@ -99,6 +105,8 @@ end
 local function invalidate(c) c.cached_track=nil;c.cached_fx=nil end
 local function disconnect(c)
   c.target_kind='none';c.fx_guid='';c.param=0;c.send_category=0;c.send_index=0
+  c.send_identity_valid=false;c.send_dest_guid='';c.send_src_chan='';c.send_dst_chan=''
+  c.send_mode='';c.send_midi_flags='';c.send_retry_at=nil
   c.track_field='volume';c.reset_valid=false;c.reset_value=.5;c.accent=CFG.accent
   c.drag_y=nil;c.drag_value=nil;invalidate(c);save_knob(c)
 end
@@ -352,14 +360,66 @@ local function get_track(c)
   end
   c.cached_track=nil;return nil
 end
+local function send_identity(t,category,index)
+  local dest=reaper.GetTrackSendInfo_Value(t,category,index,'P_DESTTRACK')
+  return {
+    send_dest_guid=track_guid(dest),
+    send_src_chan=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_SRCCHAN')),
+    send_dst_chan=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_DSTCHAN')),
+    send_mode=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_SENDMODE')),
+    send_midi_flags=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_MIDIFLAGS'))
+  }
+end
+local function send_identity_matches(c,identity)
+  return c.send_dest_guid==identity.send_dest_guid and c.send_src_chan==identity.send_src_chan and
+    c.send_dst_chan==identity.send_dst_chan and
+    c.send_mode==identity.send_mode and c.send_midi_flags==identity.send_midi_flags
+end
+local function capture_send_identity(c,t,category,index)
+  local identity=send_identity(t,category,index)
+  for key,value in pairs(identity) do c[key]=value end
+  c.send_identity_valid=true;c.send_retry_at=nil
+end
+local function resolve_send_index(c,t)
+  local count=reaper.GetTrackNumSends(t,c.send_category)
+  local now=reaper.time_precise()
+  if c.send_retry_at and now<c.send_retry_at then return nil end
+  if not c.send_identity_valid then
+    -- Older saved targets only have an index, so capture their current entry once.
+    if c.send_index>=0 and c.send_index<count then
+      capture_send_identity(c,t,c.send_category,c.send_index)
+      save_knob(c)
+      return c.send_index
+    end
+    return nil
+  end
+  if c.send_index>=0 and c.send_index<count and
+    send_identity_matches(c,send_identity(t,c.send_category,c.send_index)) then
+    return c.send_index
+  end
+  local match
+  for i=0,count-1 do
+    if send_identity_matches(c,send_identity(t,c.send_category,i)) then
+      if match~=nil then c.send_retry_at=now+SEND_RETRY_INTERVAL;return nil end
+      match=i
+    end
+  end
+  if match~=nil then
+    c.send_index=match
+    c.send_retry_at=nil
+    save_knob(c)
+  else
+    c.send_retry_at=now+SEND_RETRY_INTERVAL
+  end
+  return match
+end
 local function resolve(c)
   if c.target_kind=='none' then return nil end
   local t=get_track(c);if not t then return nil end
   if c.target_kind=='track' then return {kind='track',track=t,field=c.track_field} end
   if c.target_kind=='send' then
-    if c.send_index>=0 and c.send_index<reaper.GetTrackNumSends(t,c.send_category) then
-      return {kind='send',track=t,category=c.send_category,index=c.send_index,field=c.track_field}
-    end
+    local index=resolve_send_index(c,t)
+    if index~=nil then return {kind='send',track=t,category=c.send_category,index=index,field=c.track_field} end
     return nil
   end
   if c.target_kind=='fx' then
@@ -606,15 +666,20 @@ local function settings(c)
             end
           end
         end
+        local resolved_index=t and resolve_send_index(c,t)
         selected=0
         for i,item in ipairs(sends) do
-          if item.category==c.send_category and item.index==c.send_index then selected=i;break end
+          if item.category==c.send_category and item.index==resolved_index then selected=i;break end
         end
         if #sends>0 then
           pick=combo(ctx,'##send',sends[selected] and sends[selected].name or 'Select output',sends,selected)
           item_tooltip(c,'send','Choose a track send or hardware output to control.')
+          if resolved_index==nil then
+            ImGui.TextDisabled(ctx,'Saved send missing or ambiguous; select it again.')
+          end
           if pick~=selected and sends[pick] then
-            c.send_category=sends[pick].category;c.send_index=sends[pick].index;c.reset_valid=false;save_knob(c)
+            c.send_category=sends[pick].category;c.send_index=sends[pick].index;c.reset_valid=false
+            capture_send_identity(c,t,c.send_category,c.send_index);save_knob(c)
           end
         else ImGui.TextDisabled(ctx,'No sends or hardware outputs.') end
       end

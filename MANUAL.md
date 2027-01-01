@@ -97,6 +97,7 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 - **GUI:** open or close the selected plugin GUI.
 - **Routing:** show the selected track's routing and I/O window. Click outside the window to close it; right-clicking the knob does the same.
 - **Auto open plugin when selected:** open the plugin GUI automatically when selecting a plugin.
+- Saved sends and hardware outputs are matched by their routing identity, so reordering them does not normally change the knob's target. On upgrade, older settings are initialized from their saved index; verify the selected target once. If a target is removed or its identity becomes ambiguous, select it again.
 
 ### Appearance tab
 
