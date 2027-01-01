@@ -645,12 +645,14 @@ local function settings(c)
       ImGui.EndDisabled(ctx)
       item_tooltip(c,'open_target',button_tooltip)
       ImGui.Spacing(ctx)
+      separator(ctx)
       if ImGui.Button(ctx,'Capture Current Value') then
         local target=resolve(c);if target then c.reset_value=target_value(target);c.reset_valid=true;save_knob(c) end
       end
       item_tooltip(c,'capture_value','Save the current target value for restoring with a double-click on the knob.')
       ImGui.TextDisabled(ctx,c.reset_valid and string.format('Double-click restores %.3f',c.reset_value) or
         'Capture a value for double-click restore.')
+      separator(ctx)
       if ImGui.Button(ctx,'Reset This Knob') then disconnect(c) end
       item_tooltip(c,'reset_knob','Disconnect this knob from its current target and restore its default settings.')
       ImGui.EndTabItem(ctx)
@@ -680,7 +682,7 @@ local function settings(c)
       item_tooltip(c,'original_color','Restore the default accent color.')
       ImGui.SameLine(ctx);ImGui.ColorButton(ctx,'##swatch',c.accent,0,28,20)
       item_tooltip(c,'color_preview','Preview the current accent color.')
-      ImGui.Spacing(ctx);ImGui.Text(ctx,'Background Brightness (%)');ImGui.SetNextItemWidth(ctx,-1)
+      separator(ctx);ImGui.Text(ctx,'Background Brightness (%)');ImGui.SetNextItemWidth(ctx,-1)
       local changed,b=ImGui.SliderInt(ctx,'##brightness',c.brightness,50,120)
       if changed then c.brightness=b;save_knob(c) end
       item_tooltip(c,'brightness','Adjust the brightness of this knob window background.')
