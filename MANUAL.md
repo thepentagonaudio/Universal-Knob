@@ -82,6 +82,8 @@ Selecting Monitoring FX exposes monitoring plugin parameters; it does not create
 - Shift + drag: extra-fine adjustment (10 times finer than Ctrl, 100 times finer than normal). Shift takes precedence if both Ctrl and Shift are held.
 - Mouse wheel: incremental adjustment.
 - Double-click: restore the value captured in Settings.
+- Right-click the knob while it controls a plugin parameter: toggle that plugin's floating GUI.
+- Right-click the knob while it controls track volume/pan or a send/hardware output: show that track's routing and I/O window.
 - Right-click the window background: open Settings.
 
 Modifier changes do not jump the knob value; they affect subsequent pointer movement while dragging.
@@ -92,9 +94,10 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 
 - **Capture Current Value:** set the double-click restore value.
 - **Reset This Knob:** disconnect the target and restore the default accent.
-- **Open Plugin:** open the selected plugin GUI.
-- **Close Plugin:** close the selected plugin GUI. This button reflects whether the floating GUI is currently open.
+- **GUI:** open or close the selected plugin GUI.
+- **Routing:** show the selected track's routing and I/O window. Click outside the window to close it; right-clicking the knob does the same.
 - **Auto open plugin when selected:** open the plugin GUI automatically when selecting a plugin.
+- Saved sends and hardware outputs are matched by their routing identity, so reordering them does not normally change the knob's target. On upgrade, older settings are initialized from their saved index; verify the selected target once. If a target is removed or its identity becomes ambiguous, select it again.
 
 ### Appearance tab
 
@@ -119,7 +122,7 @@ If another instance is already running, the script displays a notice and stops i
 
 ## 7 Windows and startup
 
-Each knob can float or dock, with window geometry saved for later sessions. The Settings window uses a fixed height and auto-fits its width; credits remain fixed at the bottom.
+Each knob can float or dock, with window geometry saved for later sessions. The Settings window uses a fixed 250 × 600 px size across tabs and reopenings; credits remain fixed at the bottom.
 
 Enable **Run on REAPER startup** to add a hook to `__startup.lua`; untick it to remove the hook. Back up any existing startup customizations.
 
