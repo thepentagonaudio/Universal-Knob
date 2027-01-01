@@ -363,7 +363,7 @@ end
 local function send_identity(t,category,index)
   local dest=reaper.GetTrackSendInfo_Value(t,category,index,'P_DESTTRACK')
   return {
-    send_dest_guid=track_guid(dest),
+    send_dest_guid=type(dest)=='userdata' and reaper.ValidatePtr2(0,dest,'MediaTrack*') and track_guid(dest) or '',
     send_src_chan=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_SRCCHAN')),
     send_dst_chan=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_DSTCHAN')),
     send_mode=tostring(reaper.GetTrackSendInfo_Value(t,category,index,'I_SENDMODE')),
