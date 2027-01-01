@@ -110,7 +110,7 @@ Modifier changes do not jump the knob value; they affect subsequent pointer move
 
 ### Manage tab
 
-- **Add Another Knob:** create an independent controller.
+- **Add Another Knob:** create an independent controller, open its Settings page, and position it near the current knob.
 - **Terminate This Knob:** remove the selected knob.
 - **FULL RESET SCRIPT:** clear saved knobs and settings after confirmation.
 - **UNINSTALL:** full reset, remove the startup hook and Action List entries, delete the installed script and skin files and their folders, and clear saved settings.

@@ -88,7 +88,14 @@ local function load_knob(id)
 end
 for s in read('ids',''):gmatch('%d+') do local id=tonumber(s);ids[#ids+1]=id;knobs[#knobs+1]=load_knob(id);next_id=max(next_id,id+1) end
 if #ids==0 then ids[1]=1;knobs[1]=load_knob(1);next_id=2;save_knob(knobs[1]);save_registry() end
-local function add_knob() local id=next_id;next_id=id+1;ids[#ids+1]=id;local c=load_knob(id);knobs[#knobs+1]=c;save_knob(c);save_registry() end
+local function add_knob(source)
+  local id=next_id;next_id=id+1;ids[#ids+1]=id
+  local c=load_knob(id)
+  if source.win_x and source.win_y then c.win_x=source.win_x+32;c.win_y=source.win_y+32 end
+  c.settings_open=true
+  source.settings_open=false
+  knobs[#knobs+1]=c;save_knob(c);save_registry()
+end
 local function invalidate(c) c.cached_track=nil;c.cached_fx=nil end
 local function disconnect(c)
   c.target_kind='none';c.fx_guid='';c.param=0;c.send_category=0;c.send_index=0
@@ -666,8 +673,8 @@ local function settings(c)
     end
     if ImGui.BeginTabItem(ctx,'Manage') then
       ImGui.Spacing(ctx)
-      if ImGui.Button(ctx,'Add Another Knob') then add_knob() end
-      item_tooltip(c,'add_knob','Create another independent knob with its own settings.')
+      if ImGui.Button(ctx,'Add Another Knob') then add_knob(c) end
+      item_tooltip(c,'add_knob','Create another independent knob and open its settings.')
       if ImGui.Button(ctx,'Terminate This Knob') then
         terminate(c);c.close_settings_frame=true
       end
@@ -726,6 +733,7 @@ local function main_page(c)
   draw_knob(c,g,changed and target_value(t) or value,display(t))
 end
 local function save_geometry(c,x,y,w,h)
+  c.win_x,c.win_y=x,y
   if c.last_x==x and c.last_y==y and c.last_w==w and c.last_h==h then return end
   c.last_x,c.last_y,c.last_w,c.last_h=x,y,w,h
   -- Debounce disk-backed extstate writes during continuous dragging/resizing.
