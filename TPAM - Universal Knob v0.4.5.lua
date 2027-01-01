@@ -630,9 +630,14 @@ local function settings(c)
       local selected_target=resolve(c)
       local is_plugin=selected_target and selected_target.kind=='fx'
       local button_label=selected_target and not is_plugin and 'Routing' or 'GUI'
-      local button_tooltip=not selected_target and 'Choose a valid target to open its window.' or
-        (is_plugin and 'Open or close the selected plugin GUI.' or
-          'Show the selected track routing window. Click outside it to close.')
+      local button_tooltip
+      if not selected_target then
+        button_tooltip='Choose a valid target to open its window.'
+      elseif is_plugin then
+        button_tooltip='Open or close the selected plugin GUI.'
+      else
+        button_tooltip='Show the selected track routing window. Click outside it to close.'
+      end
       ImGui.BeginDisabled(ctx,not selected_target)
       if ImGui.Button(ctx,button_label) and selected_target then
         toggle_target_window(selected_target)
