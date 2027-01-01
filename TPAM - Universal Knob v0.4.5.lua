@@ -777,6 +777,8 @@ local function main_page(c)
   if right_clicked and t.kind=='fx' then
     local plugin_open=reaper.TrackFX_GetOpen(t.track,t.fx)
     reaper.TrackFX_Show(t.track,t.fx,plugin_open and 2 or 3)
+  elseif right_clicked and (t.kind=='track' or t.kind=='send') then
+    open_routing_window(t.track)
   end
   draw_knob(c,g,changed and target_value(t) or value,display(t))
 end
